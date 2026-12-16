@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>겨울 일본 3박4일 수첩</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+JP:wght@900&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // 화면이 그려지기 전에 적용해 깜빡임을 막는다. 저장한 값이 없으면 기기 설정을 따른다.
+    let t; try { t = localStorage.getItem('theme'); } catch {}
+    document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  </script>
+</head>
+<body>
+  <header>
+    <div class="sign">
+      <p class="from"><span>서울 출발 <button type="button" id="theme"></button></span><b id="dday"></b></p>
+      <h1 id="dest" class="flaps"></h1>
+      <p class="sub"><span id="kanji" lang="ja"></span><span>도파민 원정대 <span id="party"></span>, 1월 3일~10일 중 3박4일</span></p>
+    </div>
+    <p id="status" role="status">불러오는 중</p>
+    <p id="share" hidden>이 링크를 가진 사람은 누구나 수정할 수 있습니다. 여권번호·예약번호·연락처·결제 정보는 적지 마세요.
+      <button type="button" id="copy">링크 복사</button></p>
+  </header>
+  <nav aria-label="화면">
+    <button type="button" data-tab="compare" aria-pressed="true">도시 비교</button>
+    <button type="button" data-tab="plan" aria-pressed="false">일정표</button>
+    <button type="button" data-tab="budget" aria-pressed="false">예산</button>
+  </nav>
+  <main hidden>
+    <section id="compare">
+      <div id="ranking"></div>
+      <details>
+      <summary>인원, 예산, 점수 비율</summary>
+      <form id="settings" class="fields">
+        <label>인원<input name="people" type="number" min="1" step="1"></label>
+        <label>1인 항공+숙박 예산 (원)<input name="budget" type="number" min="0" step="10000"></label>
+        <label>비용 %<input name="cost" type="number" min="0" max="100"></label>
+        <label>시간 %<input name="time" type="number" min="0" max="100"></label>
+        <label>선호 %<input name="pref" type="number" min="0" max="100"></label>
+      </form>
+      </details>
+      <h2>도시별 입력</h2>
+      <p class="hint">금액은 원화, 1인 기준입니다(숙소만 객실 기준). 모르면 비워 두세요.</p>
+      <div id="cities"></div>
+    </section>
+
+    <section id="plan" hidden>
+      <form id="trip" class="fields">
+        <label>출발일<select name="start"></select></label>
+        <label>도시<select name="city"></select></label>
+        <label>100엔당 원<input name="rate" type="number" min="0" step="0.01" placeholder="미정"></label>
+        <label>환율 입력일<input name="rateDate" type="date"></label>
+      </form>
+      <p><button type="button" id="draft" hidden>활동 일정 초안 채우기</button></p>
+      <div id="days"></div>
+    </section>
+
+    <section id="budget" hidden><div id="summary"></div></section>
+  </main>
+
+  <dialog id="editor" aria-label="일정 편집">
+    <form method="dialog" id="item">
+      <div class="fields">
+        <label class="wide">제목<input name="title" required maxlength="80"></label>
+        <label>날짜<select name="day"></select></label>
+        <label>분류<select name="cat"><option>이동</option><option>식사</option><option>관광</option><option>쇼핑</option><option>숙소</option></select></label>
+        <label>시작<input name="start" type="time" required></label>
+        <label>종료<input name="end" type="time" required></label>
+        <label class="wide">장소<input name="place" maxlength="120"></label>
+        <label class="wide">지도 링크 (https://)<input name="map" type="url" pattern="https://.*"></label>
+        <label>가격 (일행 전체)<input name="price" type="number" min="0" placeholder="미정"></label>
+        <label>통화<select name="cur"><option>JPY</option><option>KRW</option></select></label>
+        <label class="wide">메모<textarea name="memo" rows="3" maxlength="500"></textarea></label>
+      </div>
+      <p class="actions">
+        <button value="save">저장</button>
+        <button value="cancel" formnovalidate>취소</button>
+        <button value="delete" formnovalidate class="danger">삭제</button>
+      </p>
+    </form>
+  </dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
