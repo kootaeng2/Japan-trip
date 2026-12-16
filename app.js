@@ -51,6 +51,14 @@ const items = () => Object.entries(docs)
 // 입력 중인 칸은 원격 변경으로 덮어쓰지 않는다.
 const fill = (input, value) => { if (input !== document.activeElement) input.value = value ?? ''; };
 
+const flightList = (id) => el('ul', { className: 'flights' }, ...FLIGHTS[id].map((x) => el('li', {},
+  el('p', {}, el('b', {}, `${dayLabel(x.date, 0)} 출발, ${won(x.price)}`), ` 위탁 ${x.kg}kg`),
+  el('p', {}, `가는 편 ${x.out}`), el('p', {}, `오는 편 ${x.back}`),
+  el('button', { type: 'button', onclick: () => {
+    store.patch(`city-${id}`, flightFields(id, x));
+    store.patch('settings', { start: x.date });
+  } }, '이 항공편 적용'))));
+
 function buildStatic() {
   for (const [id, name] of Object.entries(CITIES)) {
     const form = el('form', { className: 'fields' }, ...CITY_FIELDS.map(([key, label, type]) =>
@@ -63,14 +71,7 @@ function buildStatic() {
       ? store.patch(`city-${id}`, { [e.target.name]: e.target.value })
       : e.target.reportValidity());
     form.addEventListener('submit', (e) => e.preventDefault());
-    const flights = el('ul', { className: 'flights' }, ...FLIGHTS[id].map((x) => el('li', {},
-      el('p', {}, el('b', {}, `${dayLabel(x.date, 0)} 출발, ${won(x.price)}`), ` 위탁 ${x.kg}kg`),
-      el('p', {}, `가는 편 ${x.out}`), el('p', {}, `오는 편 ${x.back}`),
-      el('button', { type: 'button', onclick: () => {
-        store.patch(`city-${id}`, flightFields(id, x));
-        store.patch('settings', { start: x.date });
-      } }, '이 항공편 적용'))));
-    $('#cities').append(el('details', { id: `d-${id}` }, el('summary', {}, name, el('span')), flights, form));
+    $('#cities').append(el('details', { id: `d-${id}` }, el('summary', {}, name, el('span')), flightList(id), form));
     $('#trip').city.append(new Option(name, id));
   }
   $('#trip').city.prepend(new Option('미정', ''));
@@ -110,7 +111,7 @@ function renderCompare(s) {
       el('span', { className: 'name' }, CITIES[id], el('small', { lang: 'ja' }, KANJI[id])),
       el('span', { className: 'total-cell' }, total),
       el('span', { className: 'time-cell' }, time),
-      el('b', {}, score)), el('div', { className: 'more' }, ...body)));
+      el('b', {}, score)), el('div', { className: 'more' }, ...body, flightList(id))));
   const lines = [
     ...rows.map((r, n) => {
       const over = r.parts.항공 + r.parts.숙박 - (num(s.budget) ?? Infinity);
