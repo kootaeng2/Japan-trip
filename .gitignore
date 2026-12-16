@@ -1,0 +1,4 @@
+# 메모는 내 컴퓨터에만 둔다.
+*.md
+!README.md
+.playwright-mcp/

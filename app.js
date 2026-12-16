@@ -1,6 +1,7 @@
 import { CITY_REQUIRED, activeMinutes, costParts, lodgingShare, mins, missing, num, overlaps, rank, slot, toKRW } from './calc.js';
 import { openStore } from './store.js';
 import { DRAFTS } from './draft.js';
+import { FLIGHTS, SEED, flightFields } from './data.js';
 
 const CITIES = { fukuoka: '후쿠오카', osaka: '오사카', takamatsu: '다카마쓰', tokyo: '도쿄' };
 const KANJI = { fukuoka: '福岡', osaka: '大阪', takamatsu: '高松', tokyo: '東京' };
@@ -41,7 +42,7 @@ const settings = () => {
   if (!CITIES[s.city]) s.city = '';
   return s;
 };
-const cityData = (id) => ({ rooms: 1, ...docs[`city-${id}`] });
+const cityData = (id) => ({ rooms: 1, ...SEED[id], ...docs[`city-${id}`] });
 const items = () => Object.entries(docs)
   .filter(([id, d]) => id.startsWith('item-') && mins(d.start) !== null)
   .map(([id, d]) => ({ ...d, id, day: [0, 1, 2, 3].includes(d.day) ? d.day : 0 }))
@@ -62,7 +63,14 @@ function buildStatic() {
       ? store.patch(`city-${id}`, { [e.target.name]: e.target.value })
       : e.target.reportValidity());
     form.addEventListener('submit', (e) => e.preventDefault());
-    $('#cities').append(el('details', { id: `d-${id}` }, el('summary', {}, name, el('span')), form));
+    const flights = el('ul', { className: 'flights' }, ...FLIGHTS[id].map((x) => el('li', {},
+      el('p', {}, el('b', {}, `${dayLabel(x.date, 0)} 출발, ${won(x.price)}`), ` 위탁 ${x.kg}kg`),
+      el('p', {}, `가는 편 ${x.out}`), el('p', {}, `오는 편 ${x.back}`),
+      el('button', { type: 'button', onclick: () => {
+        store.patch(`city-${id}`, flightFields(id, x));
+        store.patch('settings', { start: x.date });
+      } }, '이 항공편 적용'))));
+    $('#cities').append(el('details', { id: `d-${id}` }, el('summary', {}, name, el('span')), flights, form));
     $('#trip').city.append(new Option(name, id));
   }
   $('#trip').city.prepend(new Option('미정', ''));
@@ -116,9 +124,9 @@ function renderCompare(s) {
     }),
     ...rest.map((id) => {
       const lack = missing(cities[id]);
-      const blank = lack.length >= Object.keys(CITY_REQUIRED).length - 1;
-      return line(id, '-', '미정', '미정', '--',
-        el('p', {}, blank ? '값을 넣으면 순위가 매겨집니다.' : lack.length ? `빠진 값: ${lack.join(', ')}` : '비율 합계를 맞춰 주세요.'),
+      const air = num(cities[id].flight);
+      return line(id, '-', air === null ? '미정' : `항공 ${air / 10000}만`, '미정', '--',
+        el('p', {}, lack.length ? `빠진 값: ${lack.join(', ')}` : '비율 합계를 맞춰 주세요.'),
         el('p', { className: 'actions' },
           el('button', { type: 'button', onclick: () => {
             const box = $(`#d-${id}`);
