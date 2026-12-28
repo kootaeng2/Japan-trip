@@ -20,14 +20,12 @@ body { margin: 0 auto; max-width: 960px; padding: 20px 16px 64px; background: va
 h1, h2, h3 { font-family: var(--head); font-weight: 400; line-height: 1.2; margin: 0; }
 h2 { font: 700 19px var(--body); margin: 32px 0 12px; }
 
-/* 간판 */
-.sign { background: #ffc400; color: #17130a; border: 2px solid #17130a; }
-.sign p { margin: 0; color: inherit; }
-.from { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px 0; font-weight: 600; }
-.from b { font: 34px var(--head); color: inherit; }
-.sign #theme { color: #17130a; background: transparent; border-color: #17130a; }
-.sign h1 { font: 900 clamp(110px, 40vw, 220px)/1 'Noto Sans JP', sans-serif; letter-spacing: -.04em; text-align: center; margin: 4px 0 16px; }
-.sub { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 8px 14px; background: #c8200e; color: #fff; font-weight: 600; }
+.top { display: flex; align-items: baseline; gap: 12px; }
+.top h1 { flex: 1; font-size: 32px; }
+.top small { display: block; font: 15px var(--body); color: var(--faint); }
+#dday { font: 24px var(--head); color: var(--signal); }
+#days { margin-top: 16px; }
+nav small { display: block; font-size: 13px; font-weight: 400; }
 p { margin: 4px 0; }
 a { color: var(--rail); }
 .hint, header p, .memo { color: var(--faint); font-size: 15px; }
@@ -92,22 +90,28 @@ dialog::backdrop { background: rgb(0 0 0 / .7); }
 dialog .fields { margin: 0; grid-template-columns: 1fr 1fr; }
 .actions { display: flex; gap: 8px; margin-top: 16px; }
 
-.legs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.legs li { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 4px 12px; padding: 12px 14px;
-  background: var(--sheet); border: 1px solid var(--rule); }
-.legs b, .legs li > span { grid-column: 1 / -1; }
-.legs b { font: 700 18px var(--body); }
-.legs li > span { color: var(--faint); font-size: 15px; margin-top: -4px; }
-.legs time { font: 28px var(--head); padding: 0; }
-.legs li time:last-child { text-align: right; }
-.legs time span { font-size: 15px; }
-.legs i { height: 2px; margin-bottom: 30px; background: var(--rail); }
-.timetable li.fixed { background: var(--sheet); }
-.timetable li.fixed .title { text-decoration: none; }
+/* 탑승권 */
+#flights { display: grid; gap: 12px; }
+#flights .ticket { margin: 0; }
+@media (min-width: 760px) { #flights { grid-template-columns: 1fr 1fr; } }
+.ticket { display: grid; grid-template-columns: 1fr 78px; margin-bottom: 16px; background: var(--sheet); border: 1.5px solid var(--ink); }
+.ticket .main { padding: 12px 14px; min-width: 0; }
+.ticket .air { margin: 0 0 10px; font-size: 15px; color: var(--faint); }
+.route { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.route b { display: block; font: 34px/1 var(--head); }
+.route time { display: block; padding: 4px 0 0; font: 700 18px var(--body); }
+.route span { font-size: 14px; color: var(--faint); }
+.route .r { text-align: right; }
+.route .dur { margin: 0; padding-top: 4px; border-top: 2px solid var(--rail); text-align: center; font-size: 13px; color: var(--faint); }
+.ticket .stub { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-left: 2px dashed var(--ink); background: var(--rail); color: var(--paper); font-size: 13px; }
+/* 절취선 양끝의 홈 */
+.ticket .stub::before, .ticket .stub::after { content: ""; position: absolute; left: -10px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--paper); border: 1.5px solid var(--ink); }
+.ticket .stub::before { top: -11px; clip-path: inset(50% 0 0); }
+.ticket .stub::after { bottom: -11px; clip-path: inset(0 0 50%); }
+.ticket .stub b { font: 28px var(--head); }
 
 /* 데스크톱 */
 @media (min-width: 760px) {
-  #flights { grid-template-columns: 1fr 1fr; }
-  #days { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: start; }
-  #days > p { grid-column: 1 / -1; }
 }

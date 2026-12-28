@@ -1,6 +1,5 @@
 import { mins, num, overlaps, slot, toKRW } from './calc.js';
 import { openStore } from './store.js';
-import { DRAFTS } from './draft.js';
 import { FLIGHTS, START } from './data.js';
 
 const DEFAULTS = { people: 2, rate: '', rateDate: '' };
@@ -21,6 +20,8 @@ const dayLabel = (start, i) => {
 };
 
 let store, docs = {}, editing = null;
+// 여행 중이면 오늘 일차 탭을 먼저 연다.
+let current = Math.min(3, Math.max(0, Math.round((Date.parse(new Date().toLocaleDateString('sv-SE')) - Date.parse(START)) / 86400000)));
 
 const settings = () => {
   const s = { ...DEFAULTS, ...docs.settings, start: START };
@@ -39,28 +40,37 @@ function buildStatic() {
   $('#trip').addEventListener('change', ({ target }) => target.checkValidity()
     ? store.patch('settings', { [target.name]: target.value })
     : target.reportValidity());
-  $('#flights').append(...FLIGHTS.map((f) => el('li', {},
-    el('b', {}, dayLabel(START, f.day)), el('span', {}, f.no),
-    el('time', {}, f.start, el('span', {}, f.from)), el('i', { ariaHidden: 'true' }), el('time', {}, f.end, el('span', {}, f.to)))));
+  $('#flights').append(...FLIGHTS.map((f) => ticket(f, f.day)));
+  $('#tabs').append(...[0, 1, 2, 3].map((day) => el('button', { type: 'button',
+    onclick: () => { current = day; renderPlan(settings()); } }, `${day + 1}일차`, el('small', {}, dayLabel(START, day).replace(/^\d+월 /, '')))));
 }
+
+const ticket = (f, day) => {
+  const m = mins(f.end) - mins(f.start); // 한국과 일본은 같은 시간대
+  const [date, dow] = dayLabel(START, day).split(' (');
+  return el('div', { className: 'ticket' },
+    el('div', { className: 'main' },
+      el('p', { className: 'air' }, day === 0 ? '가는 편' : '오는 편', ', ', f.no),
+      el('div', { className: 'route' },
+        el('div', {}, el('b', {}, f.fromCode), el('time', {}, f.start), el('span', {}, f.from)),
+        el('p', { className: 'dur' }, `${Math.floor(m / 60)}시간 ${m % 60}분`),
+        el('div', { className: 'r' }, el('b', {}, f.toCode), el('time', {}, f.end), el('span', {}, f.to)))),
+    el('div', { className: 'stub' }, el('span', {}, '탑승일'), el('b', {}, date.replace('월 ', '/').replace('일', '')), el('span', {}, `${dow.replace(')', '')}요일`)));
+};
 
 function renderPlan(s) {
   for (const key of ['rate', 'rateDate']) fill($('#trip')[key], s[key]);
   const mine0 = items();
-  $('#draft').hidden = mine0.length > 0;
   // 항공편은 고정 행으로 넣어 겹침 검사에도 포함한다.
   const list = [...mine0, ...FLIGHTS.map((f) => ({ ...f, fixed: true }))]
     .sort((a, b) => a.day - b.day || mins(a.start) - mins(b.start));
   const clash = overlaps(list);
   let grand = 0, unknown = 0;
   const days = [0, 1, 2, 3].map((day) => {
-    const mine = list.filter((i) => i.day === day);
+    // 항공편은 겹침 검사에만 쓰고 위의 항공편 칸에 따로 보여준다.
+    const mine = list.filter((i) => i.day === day && !i.fixed);
     let total = 0;
     const rows = mine.map((i) => {
-      if (i.fixed) return el('li', { className: `fixed${clash.has(i.id) ? ' clash' : ''}` },
-        el('time', {}, i.start, el('span', {}, i.end)),
-        el('div', {}, el('p', { className: 'title' }, `${i.from} → ${i.to}`), el('p', {}, i.no),
-          clash.has(i.id) && el('p', { className: 'warn' }, '항공편과 시간이 겹칩니다.')));
       const krw = toKRW(i.price, i.cur, s.rate);
       if (krw === null) unknown++; else total += krw;
       const price = num(i.price) === null ? '가격 미정' : `${(+i.price).toLocaleString('ko-KR')}${i.cur === 'JPY' ? '엔' : '원'}`;
@@ -75,8 +85,7 @@ function renderPlan(s) {
           clash.has(i.id) && el('p', { className: 'warn' }, '다른 일정과 시간이 겹칩니다.')));
     });
     grand += total;
-    return el('article', {},
-      el('h2', {}, `${day + 1}일차`, el('span', {}, dayLabel(s.start, day))),
+    return el('article', { hidden: day !== current },
       rows.length ? el('ol', { className: 'timetable' }, ...rows) : el('p', { className: 'hint' }, '아직 일정이 없습니다.'),
       el('p', { className: 'daysum' }, `합계 ${won(total)}, 1인 ${won(total / s.people)}`),
       el('button', { type: 'button', onclick: () => openEditor({ day }) }, `${day + 1}일차에 일정 추가`));
@@ -85,6 +94,7 @@ function renderPlan(s) {
     el('p', { className: 'hint' }, unknown ? `가격이나 환율이 미정인 ${unknown}건은 합계에서 빠졌습니다.` : ''),
     el('p', { className: 'hint' }, s.rate ? `환율 100엔 = ${s.rate}원, 입력일 ${s.rateDate || '미정'}` : '환율 미정: 엔화 가격은 합계에 넣지 않습니다.'));
   $('#days').replaceChildren(...days);
+  document.querySelectorAll('#tabs button').forEach((b, n) => { b.ariaPressed = String(n === current); });
 }
 
 function renderHeader(s) {
@@ -132,15 +142,11 @@ $('#editor').addEventListener('close', () => {
   if (editing.id) {
     const changed = Object.fromEntries(Object.entries(data).filter(([k, v]) => v !== (editing[k] ?? '')));
     if (Object.keys(changed).length) store.patch(editing.id, changed);
-  } else store.patch(`item-${crypto.randomUUID()}`, data);
-});
-
-$('#draft').addEventListener('click', () => {
-  // 고정 ID라 두 기기에서 동시에 눌러도 중복되지 않는다.
-  DRAFTS.osaka.forEach(([day, start, end, cat, title, place], n) => store.patch(`item-draft-${n}`, {
-    day, start, end, cat, title, place, price: '', cur: 'JPY', memo: '초안. 1월 영업일과 시간 확인 필요',
-    map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`,
-  }));
+    current = data.day;
+  } else {
+    current = data.day;
+    store.patch(`item-${crypto.randomUUID()}`, data);
+  }
 });
 
 const themeLabel = () => {
