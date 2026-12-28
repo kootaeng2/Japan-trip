@@ -2,7 +2,7 @@
 export const CITY_REQUIRED = {
   flight: '왕복 항공권', arrive: '가는 편 도착', depart: '오는 편 출발', hotel: '숙소 1박', rooms: '객실 수',
   transfer: '공항 교통비', transferMin: '공항 이동 시간', local: '현지 교통비', food: '식비',
-  admission: '입장·체험비', pref: '선호도',
+  admission: '입장·체험비',
 };
 
 export const num = (v) => (v === '' || v == null || !Number.isFinite(+v) || +v < 0 ? null : +v);
@@ -35,24 +35,6 @@ export function activeMinutes(city) {
   const first = CLOSE - Math.max(OPEN, mins(city.arrive) + 60 + move);
   const last = Math.min(CLOSE, mins(city.depart) - 120 - move) - OPEN;
   return Math.max(0, first) + (CLOSE - OPEN) * 2 + Math.max(0, last);
-}
-
-export function rank(cities, people, weights) {
-  const rows = Object.entries(cities)
-    .filter(([, c]) => missing(c).length === 0)
-    .map(([id, c]) => {
-      const parts = costParts(c, people);
-      return { id, parts, total: Object.values(parts).reduce((a, b) => a + b, 0), time: activeMinutes(c), pref: +c.pref };
-    });
-  const minTotal = Math.min(...rows.map((r) => r.total));
-  const maxTime = Math.max(...rows.map((r) => r.time));
-  for (const r of rows) {
-    r.costScore = r.total ? (minTotal / r.total) * 100 : 100;
-    r.timeScore = maxTime ? (r.time / maxTime) * 100 : 0;
-    r.prefScore = r.pref * 20;
-    r.score = (r.costScore * weights.cost + r.timeScore * weights.time + r.prefScore * weights.pref) / 100;
-  }
-  return rows.sort((a, b) => b.score - a.score);
 }
 
 export function overlaps(items) {
