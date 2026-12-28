@@ -51,9 +51,12 @@ async function firestoreStore(onData, onStatus) {
   const db = fs.getFirestore(initializeApp(firebaseConfig));
   const col = fs.collection(db, 'trips', tripId, 'docs');
   const fail = () => onStatus('error', '저장하거나 불러오지 못했습니다. 연결과 보안 규칙을 확인하세요.');
+  let got = false;
+  setTimeout(() => got || onStatus('error', '서버에서 일정을 받지 못했습니다. 인터넷 연결과 광고 차단 앱을 확인하고 새로고침하세요.'), 15000);
   fs.onSnapshot(col, { includeMetadataChanges: true }, (snap) => {
     // 서버 응답 전의 빈 캐시는 그리지 않는다.
     if (snap.metadata.fromCache && snap.empty) return onStatus('wait');
+    got = true;
     onData(Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])));
     onStatus(snap.metadata.hasPendingWrites ? 'saving' : snap.metadata.fromCache ? 'offline' : 'synced');
   }, fail);

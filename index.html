@@ -13,6 +13,9 @@
   <script>
     // 화면이 그려지기 전에 적용해 깜빡임을 막는다. 저장한 값이 없으면 기기 설정을 따른다.
     let t; try { t = localStorage.getItem('theme'); } catch {}
+    // 스크립트가 실패하면 '불러오는 중'에 멈추지 않고 원인을 보여준다.
+    const fail = (m) => { const s = document.getElementById('status'); if (s) { s.textContent = `화면을 불러오지 못했습니다. 새로고침하세요. (${m})`; s.className = 'warn'; } };
+    addEventListener('error', (e) => fail(e.message || '파일을 받지 못함'));
     document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
   </script>
 </head>
@@ -60,6 +63,6 @@
       </p>
     </form>
   </dialog>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js" onerror="fail('app.js')"></script>
 </body>
 </html>
