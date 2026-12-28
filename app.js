@@ -91,7 +91,7 @@ function renderPlan(s) {
     const rows = mine.map((i) => {
       const krw = toKRW(i.price, i.cur, s.rate);
       if (krw === null) unknown++; else total += krw;
-      const price = num(i.price) === null ? '가격 미정' : `${(+i.price).toLocaleString('ko-KR')}${i.cur === 'JPY' ? '엔' : '원'}`;
+      const price = num(i.price) === null ? '가격 미정' : `1인 ${(+i.price).toLocaleString('ko-KR')}${i.cur === 'JPY' ? '엔' : '원'}`;
       return el('li', { className: clash.has(i.id) ? 'clash' : '' },
         el('time', {}, i.start, el('span', {}, i.end ?? '')),
         el('div', {},
@@ -105,10 +105,10 @@ function renderPlan(s) {
     grand += total;
     return el('article', { hidden: day !== current },
       rows.length ? el('ol', { className: 'timetable' }, ...rows) : el('p', { className: 'hint' }, '아직 일정이 없습니다.'),
-      el('p', { className: 'daysum' }, `합계 ${won(total)}, 1인 ${won(total / s.people)}`),
+      el('p', { className: 'daysum' }, `1인 ${won(total)}, ${s.people}명 ${won(total * s.people)}`),
       el('button', { type: 'button', onclick: () => openEditor({ day }) }, `${day + 1}일차에 일정 추가`));
   });
-  days.push(el('p', { className: 'total' }, `전체 ${won(grand)}, 1인 ${won(grand / s.people)}`),
+  days.push(el('p', { className: 'total' }, `전체 1인 ${won(grand)}, ${s.people}명 ${won(grand * s.people)}`),
     el('p', { className: 'hint' }, unknown ? `가격이나 환율이 미정인 ${unknown}건은 합계에서 빠졌습니다.` : ''),
     el('p', { className: 'hint' }, s.rate ? `환율 100엔 = ${s.rate}원, 입력일 ${s.rateDate || '미정'}` : '환율 미정: 엔화 가격은 합계에 넣지 않습니다.'));
   $('#days').replaceChildren(...days);
