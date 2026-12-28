@@ -1,19 +1,9 @@
-import { CITY_REQUIRED, activeMinutes, costParts, lodgingShare, mins, missing, num, overlaps, slot, toKRW } from './calc.js';
+import { mins, num, overlaps, slot, toKRW } from './calc.js';
 import { openStore } from './store.js';
 import { DRAFTS } from './draft.js';
-import { FLIGHTS, SEED, flightFields } from './data.js';
+import { FLIGHTS, START } from './data.js';
 
-const CITY = 'city-osaka';
-const STARTS = ['2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'];
-const DEFAULTS = { people: 2, budget: 600000, start: STARTS[0], rate: '', rateDate: '' };
-const COST_FIELDS = [
-  ['flight', '왕복 항공권 (1인)', 'number'], ['arrive', '가는 편 도착', 'time'], ['depart', '오는 편 출발', 'time'],
-  ['hotel', '숙소 1박 (객실 기준)', 'number'], ['rooms', '객실 수', 'number'],
-  ['transfer', '공항↔시내 왕복 (원)', 'number'], ['transferMin', '공항↔시내 편도 (분)', 'number'],
-  ['local', '현지 교통비 (1일)', 'number'], ['food', '식비 (1일)', 'number'],
-  ['admission', '입장·체험비 합계', 'number'],
-  ['source', '출처 URL', 'url'], ['checked', '확인일', 'date'],
-];
+const DEFAULTS = { people: 2, rate: '', rateDate: '' };
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => {
@@ -22,7 +12,6 @@ const el = (tag, props = {}, ...kids) => {
   return node;
 };
 const won = (v) => (v == null ? '미정' : `${Math.round(v).toLocaleString('ko-KR')}원`);
-const hours = (m) => `${Math.floor(m / 60)}시간 ${m % 60}분`;
 const safeUrl = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : null);
 const link = (url, text) => safeUrl(url) && el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text);
 const dayLabel = (start, i) => {
@@ -34,92 +23,44 @@ const dayLabel = (start, i) => {
 let store, docs = {}, editing = null;
 
 const settings = () => {
-  const s = { ...DEFAULTS, ...docs.settings };
+  const s = { ...DEFAULTS, ...docs.settings, start: START };
   s.people = Math.max(1, Math.floor(num(s.people) ?? 2));
-  if (!STARTS.includes(s.start)) s.start = STARTS[0];
   return s;
 };
-const cityData = () => ({ rooms: 1, ...SEED, ...docs[CITY] });
 const items = () => Object.entries(docs)
   .filter(([id, d]) => id.startsWith('item-') && mins(d.start) !== null)
-  .map(([id, d]) => ({ ...d, id, day: [0, 1, 2, 3].includes(d.day) ? d.day : 0 }))
-  .sort((a, b) => a.day - b.day || mins(a.start) - mins(b.start));
+  .map(([id, d]) => ({ ...d, id, day: [0, 1, 2, 3].includes(d.day) ? d.day : 0 }));
 
 // 입력 중인 칸은 원격 변경으로 덮어쓰지 않는다.
 const fill = (input, value) => { if (input !== document.activeElement) input.value = value ?? ''; };
 
 function buildStatic() {
-  const costs = $('#costs');
-  costs.append(...COST_FIELDS.map(([key, label, type]) =>
-    el('label', { className: type === 'url' ? 'wide' : '' }, label, el('input', {
-      name: key, type, placeholder: '미정',
-      ...(type === 'number' && { min: key === 'rooms' ? '1' : '0', step: '1', inputMode: 'numeric' }),
-    }))));
-  costs.addEventListener('change', (e) => e.target.checkValidity()
-    ? store.patch(CITY, { [e.target.name]: e.target.value })
-    : e.target.reportValidity());
-  $('#trip').start.append(...STARTS.map((d) => new Option(dayLabel(d, 0), d)));
-  for (const form of [costs, $('#settings'), $('#trip')]) form.addEventListener('submit', (e) => e.preventDefault());
-  for (const form of [$('#settings'), $('#trip')]) {
-    form.addEventListener('change', ({ target }) => target.checkValidity()
-      ? store.patch('settings', { [target.name]: target.value })
-      : target.reportValidity());
-  }
-}
-
-// replaceChildren은 false/null을 글자로 찍으므로 거른다.
-const put = (node, ...kids) => node.replaceChildren(...kids.filter((k) => k != null && k !== false));
-
-function renderCompare(s) {
-  for (const key of ['people', 'budget']) fill($('#settings')[key], s[key]);
-  const c = cityData();
-  for (const [key] of COST_FIELDS) fill($('#costs')[key], c[key]);
-
-  const air = num(c.flight), stay = lodgingShare(c, s.people), budget = num(s.budget);
-  const used = (air ?? 0) + (stay ?? 0), left = budget === null ? null : budget - used;
-  const scale = Math.max(budget ?? 0, used) || 1;
-  const gaps = [air === null && '항공권', stay === null && '숙소'].filter(Boolean);
-  put($('#gauge'),
-    el('p', { className: `big${left < 0 ? ' warn' : ''}` }, left === null ? '예산 미정' : left < 0 ? `예산 ${won(-left)} 초과` : `남은 예산 ${won(left)}`),
-    el('p', { className: 'hint' }, `1인 항공+숙박, 예산 ${won(budget)}`),
-    el('div', { className: 'track', ariaHidden: 'true' },
-      el('i', { className: 'p0', style: `width:${((air ?? 0) / scale) * 100}%` }),
-      el('i', { className: 'p1', style: `width:${((stay ?? 0) / scale) * 100}%` }),
-      budget !== null && el('b', { style: `left:${(budget / scale) * 100}%` })),
-    el('dl', {}, el('div', {}, el('dt', { className: 'p0' }, '항공'), el('dd', {}, won(air))),
-      el('div', {}, el('dt', { className: 'p1' }, '숙박 3박'), el('dd', {}, won(stay)))),
-    gaps.length && el('p', { className: 'hint' }, `${gaps.join(', ')} 값이 없어 합계에서 빠졌습니다.`));
-
-  $('#flights').replaceChildren(...FLIGHTS.map((x) => {
-    const picked = String(x.price) === String(c.flight) && x.arrive === c.arrive && x.depart === c.depart && x.date === s.start;
-    return el('li', {}, el('button', { type: 'button', className: picked ? 'picked' : '', ariaPressed: String(picked),
-      onclick: () => { store.patch(CITY, flightFields(x)); store.patch('settings', { start: x.date }); } },
-      el('b', {}, `${dayLabel(x.date, 0)} 출발, ${won(x.price)}`, picked && ' (선택됨)'),
-      el('span', {}, `위탁 ${x.kg}kg`), el('span', {}, `가는 편 ${x.out}`), el('span', {}, `오는 편 ${x.back}`)));
-  }));
-
-  const lack = missing(c);
-  if (lack.length) {
-    put($('#total'), el('p', { className: 'hint' }, `전체 비용은 값이 더 필요합니다: ${lack.join(', ')}`));
-  } else {
-    const parts = costParts(c, s.people);
-    put($('#total'),
-      el('p', { className: 'big' }, `여행 전체 1인 ${won(Object.values(parts).reduce((x, y) => x + y, 0))}`),
-      el('p', {}, `활동 가능 ${hours(activeMinutes(c))}`),
-      el('dl', {}, ...Object.entries(parts).map(([k, v], i) => el('div', {}, el('dt', { className: `p${i}` }, k), el('dd', {}, won(v))))),
-      link(c.source, '출처 보기'));
-  }
+  $('#trip').addEventListener('submit', (e) => e.preventDefault());
+  $('#trip').addEventListener('change', ({ target }) => target.checkValidity()
+    ? store.patch('settings', { [target.name]: target.value })
+    : target.reportValidity());
+  $('#flights').append(...FLIGHTS.map((f) => el('li', {},
+    el('b', {}, dayLabel(START, f.day)), el('span', {}, f.no),
+    el('time', {}, f.start, el('span', {}, f.from)), el('i', { ariaHidden: 'true' }), el('time', {}, f.end, el('span', {}, f.to)))));
 }
 
 function renderPlan(s) {
-  for (const key of ['start', 'rate', 'rateDate']) fill($('#trip')[key], s[key]);
-  const list = items(), clash = overlaps(list);
-  $('#draft').hidden = list.length > 0;
+  for (const key of ['rate', 'rateDate']) fill($('#trip')[key], s[key]);
+  const mine0 = items();
+  $('#draft').hidden = mine0.length > 0;
+  // 항공편은 고정 행으로 넣어 겹침 검사에도 포함한다.
+  const list = [...mine0, ...FLIGHTS.map((f) => ({ ...f, fixed: true }))]
+    .sort((a, b) => a.day - b.day || mins(a.start) - mins(b.start));
+  const clash = overlaps(list);
   let grand = 0, unknown = 0;
   const days = [0, 1, 2, 3].map((day) => {
     const mine = list.filter((i) => i.day === day);
     let total = 0;
     const rows = mine.map((i) => {
+      if (i.fixed) return el('li', { className: `fixed${clash.has(i.id) ? ' clash' : ''}` },
+        el('time', {}, i.start, el('span', {}, i.end)),
+        el('div', {}, el('p', { className: 'title' }, `${i.from} → ${i.to}`), el('p', {}, i.no),
+          clash.has(i.id) && el('p', { className: 'warn' }, '항공편과 시간이 겹칩니다.')));
       const krw = toKRW(i.price, i.cur, s.rate);
       if (krw === null) unknown++; else total += krw;
       const price = num(i.price) === null ? '가격 미정' : `${(+i.price).toLocaleString('ko-KR')}${i.cur === 'JPY' ? '엔' : '원'}`;
@@ -146,33 +87,6 @@ function renderPlan(s) {
   $('#days').replaceChildren(...days);
 }
 
-function renderBudget(s) {
-  const city = cityData();
-  const lines = { 항공: num(city.flight), 숙박: lodgingShare(city, s.people) };
-  const byCat = {}, byDay = [0, 0, 0, 0];
-  let unknown = 0;
-  for (const i of items()) {
-    const krw = toKRW(i.price, i.cur, s.rate);
-    if (krw === null) { unknown++; continue; }
-    byCat[i.cat] = (byCat[i.cat] ?? 0) + krw / s.people;
-    byDay[i.day] += krw / s.people;
-  }
-  // 예산은 항공+숙박만. 일정 지출은 따로 보여준다.
-  const spent = (lines.항공 ?? 0) + (lines.숙박 ?? 0);
-  const extra = Object.values(byCat).reduce((a, b) => a + b, 0);
-  const left = num(s.budget) === null ? null : s.budget - spent;
-  const table = (caption, rows) => el('table', {}, el('caption', {}, caption),
-    ...rows.map(([k, v]) => el('tr', {}, el('th', { scope: 'row' }, k), el('td', {}, won(v)))));
-  const gaps = [lines.항공 === null && '항공권', lines.숙박 === null && '숙박', unknown && `일정 ${unknown}건`].filter(Boolean);
-  $('#summary').replaceChildren(
-    el('h2', {}, left < 0 ? `항공+숙박 1인 ${won(-left)} 초과` : `항공+숙박 예산 ${won(left)} 남음`),
-    el('p', {}, `예산 ${won(num(s.budget))}, 항공+숙박 ${won(spent)}, 그 밖의 일정 지출 ${won(extra)}`),
-    el('p', { className: 'warn' }, gaps.length ? `미정이라 빠진 값: ${gaps.join(', ')}` : ''),
-    table('분류별 (1인)', [...Object.entries(lines).map(([k, v]) => [`${k} (오사카 탭)`, v]), ...Object.entries(byCat)]),
-    table('날짜별 일정 지출 (1인)', byDay.map((v, i) => [dayLabel(s.start, i), v])),
-    el('p', { className: 'hint' }, '항공권과 숙박은 오사카 탭의 입력값을 씁니다. 일정 항목에 다시 넣으면 두 번 계산됩니다.'));
-}
-
 function renderHeader(s) {
   $('#party').textContent = `${s.people}명`;
   const today = new Date().toLocaleDateString('sv-SE');
@@ -183,9 +97,7 @@ function renderHeader(s) {
 function render() {
   const s = settings();
   renderHeader(s);
-  renderCompare(s);
   renderPlan(s);
-  renderBudget(s);
 }
 
 function openEditor(item) {
@@ -229,12 +141,6 @@ $('#draft').addEventListener('click', () => {
     day, start, end, cat, title, place, price: '', cur: 'JPY', memo: '초안. 1월 영업일과 시간 확인 필요',
     map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`,
   }));
-});
-
-document.querySelector('nav').addEventListener('click', ({ target }) => {
-  if (!target.dataset.tab) return;
-  for (const b of document.querySelectorAll('nav button')) b.ariaPressed = String(b === target);
-  for (const sec of document.querySelectorAll('main > section')) sec.hidden = sec.id !== target.dataset.tab;
 });
 
 const themeLabel = () => {

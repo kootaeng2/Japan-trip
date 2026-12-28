@@ -21,47 +21,22 @@
     <div class="sign">
       <p class="from"><span>서울 출발 <button type="button" id="theme"></button></span><b id="dday"></b></p>
       <h1 lang="ja" aria-label="오사카">大阪</h1>
-      <p class="sub"><span>오사카</span><span>도파민 원정대 <span id="party"></span>, 3박4일</span></p>
+      <p class="sub"><span>오사카</span><span>1월 3일~6일, 3박4일 <span id="party"></span></span></p>
     </div>
     <p id="status" role="status">불러오는 중</p>
     <p id="share" hidden>이 링크를 가진 사람은 누구나 수정할 수 있습니다. 여권번호·예약번호·연락처·결제 정보는 적지 마세요.
       <button type="button" id="copy">링크 복사</button></p>
   </header>
-  <nav aria-label="화면">
-    <button type="button" data-tab="compare" aria-pressed="true">오사카</button>
-    <button type="button" data-tab="plan" aria-pressed="false">일정표</button>
-    <button type="button" data-tab="budget" aria-pressed="false">예산</button>
-  </nav>
   <main hidden>
-    <section id="compare">
-      <div id="gauge"></div>
-      <h2>항공편 고르기</h2>
-      <p class="hint">1인 왕복, 2026-12-17 기준. 고르면 가격과 시각이 아래에 들어가고 출발일도 바뀝니다.</p>
-      <ul id="flights" class="choices"></ul>
-      <h2>숙소와 현지 비용</h2>
-      <p class="hint">금액은 원화, 1인 기준입니다(숙소만 객실 기준). 모르면 비워 두세요.</p>
-      <form id="costs" class="fields"></form>
-      <div id="total"></div>
-      <details>
-        <summary>인원, 예산</summary>
-        <form id="settings" class="fields">
-          <label>인원<input name="people" type="number" min="1" step="1"></label>
-          <label>1인 항공+숙박 예산 (원)<input name="budget" type="number" min="0" step="10000"></label>
-        </form>
-      </details>
-    </section>
-
-    <section id="plan" hidden>
-      <form id="trip" class="fields">
-        <label>출발일<select name="start"></select></label>
-        <label>100엔당 원<input name="rate" type="number" min="0" step="0.01" placeholder="미정"></label>
-        <label>환율 입력일<input name="rateDate" type="date"></label>
-      </form>
-      <p><button type="button" id="draft" hidden>활동 일정 초안 채우기</button></p>
-      <div id="days"></div>
-    </section>
-
-    <section id="budget" hidden><div id="summary"></div></section>
+    <h2>항공편</h2>
+    <ul id="flights" class="legs"></ul>
+    <h2>일정</h2>
+    <form id="trip" class="fields">
+      <label>100엔당 원<input name="rate" type="number" min="0" step="0.01" placeholder="미정"></label>
+      <label>환율 입력일<input name="rateDate" type="date"></label>
+    </form>
+    <p><button type="button" id="draft" hidden>활동 일정 초안 채우기</button></p>
+    <div id="days"></div>
   </main>
 
   <dialog id="editor" aria-label="일정 편집">

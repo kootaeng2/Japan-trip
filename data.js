@@ -1,19 +1,6 @@
-// air.md에서 옮긴 오사카 항공편 (1인 왕복, 위탁 수하물 kg). 2026-12-17 기준이며 가격은 바뀔 수 있다.
-const f = (date, out, back, price, kg = 15) => ({ date: `2027-01-${date}`, out, back, price, kg,
-  arrive: out.slice(-5), depart: back.slice(-11, -6) });
-
+// 확정한 항공편. 여행 기간은 2027-01-03 ~ 01-06.
+export const START = '2027-01-03';
 export const FLIGHTS = [
-  f('03', '에어서울 13:10~15:00', '제주항공 13:05~15:15', 360000),
-  f('03', '진에어 15:05~16:50', '진에어 10:50~13:05', 340000),
-  f('03', '이스타 15:05~17:00', '이스타 12:55~14:55', 350000),
-  f('04', '트리니티 12:10~14:10', '트리니티 15:40~17:55', 370000),
-  f('04', '이스타 15:05~17:00', '제주항공 12:00~14:05', 360000),
-  f('05', '이스타 15:05~17:00', '이스타 11:50~13:50', 370000),
+  { id: 'flight-out', day: 0, start: '12:10', end: '14:10', no: '트리니티항공 TW303', from: '인천 T1', to: '간사이 T1' },
+  { id: 'flight-back', day: 3, start: '14:00', end: '16:15', no: '대한항공 KE728', from: '간사이 T1', to: '인천 T2' },
 ];
-
-export const flightFields = (x) => ({
-  flight: String(x.price), arrive: x.arrive, depart: x.depart, airport: 'KIX', checked: '2026-12-17',
-});
-
-// 직접 고르기 전에는 최저가 항공편을 쓴다.
-export const SEED = flightFields(FLIGHTS.reduce((a, b) => (b.price < a.price ? b : a)));
