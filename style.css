@@ -90,6 +90,15 @@ dialog::backdrop { background: rgb(0 0 0 / .7); }
 dialog .fields { margin: 0; grid-template-columns: 1fr 1fr; }
 .actions { display: flex; gap: 8px; margin-top: 16px; }
 
+.gate { display: flex; align-items: end; gap: 8px; margin-top: 24px; }
+.gate label { display: flex; flex-direction: column; font-size: 14px; color: var(--faint); }
+.gate input { font-size: 20px; width: 10em; color: var(--ink); }
+.ticket-plain { padding: 12px 14px; background: var(--sheet); border: 1.5px solid var(--ink); }
+.ticket-plain h3 { font: 26px/1.2 var(--head); margin-bottom: 6px; }
+.ticket-plain .air { margin: 0 0 6px; font-size: 15px; color: var(--faint); }
+.ticket-plain dl { margin: 10px 0 0; padding-top: 10px; border-top: 2px dashed var(--rule); }
+.ticket-plain dt::before { display: none; }
+.ticket-plain dd { font-weight: 700; }
 /* 탑승권 */
 #flights { display: grid; gap: 12px; }
 #flights .ticket { margin: 0; }

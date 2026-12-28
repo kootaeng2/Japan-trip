@@ -1,6 +1,6 @@
 import { mins, num, overlaps, slot, toKRW } from './calc.js';
 import { openStore } from './store.js';
-import { FLIGHTS, START } from './data.js';
+import { START } from './data.js';
 
 const DEFAULTS = { people: 2, rate: '', rateDate: '' };
 
@@ -28,6 +28,9 @@ const settings = () => {
   s.people = Math.max(1, Math.floor(num(s.people) ?? 2));
   return s;
 };
+// 항공편·숙소는 settings 문서에 저장돼 있다(공개 저장소에 두지 않으려고).
+const flights = () => (Array.isArray(docs.settings?.flights) ? docs.settings.flights : [])
+  .filter((f) => f && mins(f.start) !== null && mins(f.end) !== null && [0, 3].includes(f.day));
 const items = () => Object.entries(docs)
   .filter(([id, d]) => id.startsWith('item-') && mins(d.start) !== null)
   .map(([id, d]) => ({ ...d, id, day: [0, 1, 2, 3].includes(d.day) ? d.day : 0 }));
@@ -40,7 +43,6 @@ function buildStatic() {
   $('#trip').addEventListener('change', ({ target }) => target.checkValidity()
     ? store.patch('settings', { [target.name]: target.value })
     : target.reportValidity());
-  $('#flights').append(...FLIGHTS.map((f) => ticket(f, f.day)));
   $('#tabs').append(...[0, 1, 2, 3].map((day) => el('button', { type: 'button',
     onclick: () => { current = day; renderPlan(settings()); } }, `${day + 1}일차`, el('small', {}, dayLabel(START, day).replace(/^\d+월 /, '')))));
 }
@@ -58,11 +60,27 @@ const ticket = (f, day) => {
     el('div', { className: 'stub' }, el('span', {}, '탑승일'), el('b', {}, date.replace('월 ', '/').replace('일', '')), el('span', {}, `${dow.replace(')', '')}요일`)));
 };
 
+// replaceChildren은 false/null을 글자로 찍으므로 거른다.
+const put = (node, ...kids) => node.replaceChildren(...kids.filter((k) => k != null && k !== false));
+
+function renderInfo() {
+  const fl = flights(), h = docs.settings?.hotel;
+  put($('#flights'), ...fl.map((f) => ticket(f, f.day)),
+    !fl.length && el('p', { className: 'warn' }, '이 코드에는 항공편 정보가 없습니다. 코드를 확인하세요.'));
+  put($('#hotel'), ...(h ? [
+    el('p', { className: 'air' }, String(h.room ?? '')),
+    el('h3', {}, String(h.name ?? '')),
+    el('p', {}, String(h.address ?? ''), ' ', h.address && link(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.address)}`, '지도')),
+    el('p', { className: 'hint' }, String(h.near ?? '')),
+    el('dl', {}, el('div', {}, el('dt', {}, '체크인'), el('dd', {}, String(h.checkIn ?? ''))),
+      el('div', {}, el('dt', {}, '체크아웃'), el('dd', {}, String(h.checkOut ?? ''))))] : [el('p', { className: 'hint' }, '숙소 정보 없음')]));
+}
+
 function renderPlan(s) {
   for (const key of ['rate', 'rateDate']) fill($('#trip')[key], s[key]);
   const mine0 = items();
   // 항공편은 고정 행으로 넣어 겹침 검사에도 포함한다.
-  const list = [...mine0, ...FLIGHTS.map((f) => ({ ...f, fixed: true }))]
+  const list = [...mine0, ...flights().map((f) => ({ ...f, fixed: true }))]
     .sort((a, b) => a.day - b.day || mins(a.start) - mins(b.start));
   const clash = overlaps(list);
   let grand = 0, unknown = 0;
@@ -107,6 +125,7 @@ function renderHeader(s) {
 function render() {
   const s = settings();
   renderHeader(s);
+  renderInfo();
   renderPlan(s);
 }
 
@@ -162,7 +181,7 @@ themeLabel();
 
 $('#copy').addEventListener('click', async ({ target }) => {
   try {
-    await navigator.clipboard.writeText(location.href);
+    await navigator.clipboard.writeText(location.origin + location.pathname);
     target.textContent = '복사했습니다';
   } catch {
     target.textContent = '주소창에서 직접 복사하세요';
@@ -179,11 +198,38 @@ const setStatus = (kind, message) => {
   $('#share').hidden = !['synced', 'saving', 'offline'].includes(kind);
 };
 
+// shortcut: 짧은 코드는 누구나 대입해 볼 수 있다. 더 막으려면 Firebase 로그인을 붙인다.
+const codeToId = async (code) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`japan-trip:${code}`)))]
+  .map((b) => b.toString(16).padStart(2, '0')).join('');
+const TRIP_KEY = 'trip-id';
+
+function start(tripId) {
+  $('#gate').hidden = true;
+  setStatus('wait');
+  // 첫 데이터가 오기 전에는 입력을 막아, 기존 값을 빈 값으로 덮지 않는다.
+  openStore((next) => {
+    docs = next;
+    $('main').hidden = false;
+    queueMicrotask(render);
+  }, setStatus, tripId).then((s) => { store = s; })
+    .catch(() => setStatus('error', '저장소에 연결하지 못했습니다. 인터넷 연결을 확인하고 새로고침하세요.'));
+}
+
+$('#gate').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = await codeToId(e.currentTarget.code.value.trim());
+  try { localStorage.setItem(TRIP_KEY, id); } catch {}
+  start(id);
+});
+$('#leave').addEventListener('click', () => {
+  try { localStorage.removeItem(TRIP_KEY); } catch {}
+  location.reload();
+});
+
 buildStatic();
-// 첫 데이터가 오기 전에는 입력을 막아, 기존 값을 빈 값으로 덮지 않는다.
-openStore((next) => {
-  docs = next;
-  $('main').hidden = false;
-  queueMicrotask(render);
-}, setStatus).then((s) => { store = s; })
-  .catch(() => setStatus('error', '저장소에 연결하지 못했습니다. 인터넷 연결을 확인하고 새로고침하세요.'));
+// 예전 링크의 # 뒤 값은 더 쓰지 않는다.
+if (location.hash) history.replaceState(null, '', location.pathname);
+let saved = null;
+try { saved = localStorage.getItem(TRIP_KEY); } catch {}
+if (/^[0-9a-f]{64}$/.test(saved ?? '')) start(saved);
+else { $('#gate').hidden = false; setStatus('', '입장 코드를 입력하세요.'); }

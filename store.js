@@ -3,8 +3,8 @@ import { firebaseConfig } from './config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/13.5.1';
 
-export async function openStore(onData, onStatus) {
-  return firebaseConfig ? firestoreStore(onData, onStatus) : localStore(onData, onStatus);
+export async function openStore(onData, onStatus, tripId) {
+  return firebaseConfig ? firestoreStore(onData, onStatus, tripId) : localStore(onData, onStatus);
 }
 
 function localStore(onData, onStatus) {
@@ -38,16 +38,10 @@ function localStore(onData, onStatus) {
   };
 }
 
-async function firestoreStore(onData, onStatus) {
+async function firestoreStore(onData, onStatus, tripId) {
   const [{ initializeApp }, fs] = await Promise.all([
     import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-firestore.js`),
   ]);
-  let tripId = location.hash.slice(1);
-  if (!/^[0-9a-f]{32,}$/.test(tripId)) {
-    tripId = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    history.replaceState(null, '', `#${tripId}`);
-  }
-  addEventListener('hashchange', () => location.reload());
   const db = fs.getFirestore(initializeApp(firebaseConfig));
   const col = fs.collection(db, 'trips', tripId, 'docs');
   const fail = () => onStatus('error', '저장하거나 불러오지 못했습니다. 연결과 보안 규칙을 확인하세요.');
