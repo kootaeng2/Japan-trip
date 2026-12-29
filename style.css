@@ -1,13 +1,13 @@
 :root {
   color-scheme: dark;
   --paper: #10141c; --sheet: #1a202b; --ink: #f1eee4; --faint: #9aa3b2; --rule: #333c4c;
-  --rail: #ffb81c; --signal: #ff6b57;
+  --rail: #ffb81c; --link: #ffb81c; --signal: #ff6b57;
   --head: 'Black Han Sans', sans-serif; --body: 'IBM Plex Sans KR', system-ui, sans-serif;
 }
 :root[data-theme=light] {
   color-scheme: light;
   --paper: #eaf5d6; --sheet: #fff; --ink: #151a24; --faint: #4f5a5c; --rule: #bccaa3;
-  --rail: #8a5a00; --signal: #c0341d;
+  --rail: #2aad02; --link: #1c7501; --signal: #c0341d;
 }
 :root[data-theme=light] .p1 { --c: #151a24; }
 :root[data-theme=light] .p3 { --c: #d9a23a; }
@@ -27,7 +27,7 @@ h2 { font: 700 19px var(--body); margin: 32px 0 12px; }
 #days { margin-top: 16px; }
 nav small { display: block; font-size: 13px; font-weight: 400; }
 p { margin: 4px 0; }
-a { color: var(--rail); }
+a { color: var(--link); }
 .hint, header p, .memo { color: var(--faint); font-size: 15px; }
 .warn, em { color: var(--signal); font-style: normal; }
 header p.warn { color: var(--signal); }
@@ -77,7 +77,7 @@ dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr))
 dl div { display: flex; justify-content: space-between; }
 dt::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: var(--c); }
 dd { margin: 0; }
-button.picked { background: var(--rail); border-color: var(--rail); color: var(--paper); font-weight: 600; }
+button.picked { background: var(--rail); border-color: var(--rail); color: #10141c; font-weight: 600; }
 
 article h2 { display: flex; justify-content: space-between; align-items: center; background: var(--sheet); color: var(--rail); border-bottom: 2px solid var(--rail); padding: 8px 12px; margin-bottom: 0; }
 article h2 span { font: 14px var(--body); color: var(--ink); }
@@ -85,8 +85,8 @@ article h2 span { font: 14px var(--body); color: var(--ink); }
 .timetable li { display: grid; grid-template-columns: 60px 1fr; column-gap: 28px; position: relative; border-bottom: 1px solid var(--rule); }
 /* 노선과 역 */
 .timetable li::before { content: ""; position: absolute; left: 72px; top: 0; bottom: 0; width: 3px; background: var(--rail); }
-.timetable li::after { content: ""; position: absolute; left: 67px; top: 16px; width: 13px; height: 13px; border-radius: 50%;
-  background: var(--sheet); border: 3px solid var(--ink); }
+.timetable li::after { content: ""; position: absolute; left: 64px; top: 15px; width: 13px; height: 13px; border-radius: 50%;
+  background: var(--sheet); border: 3px solid var(--rail); }
 .timetable li.clash::after { border-color: var(--signal); background: var(--signal); }
 time { display: flex; flex-direction: column; padding-top: 10px; font: 700 18px var(--body); white-space: nowrap; }
 time span { font: 15px var(--body); color: var(--faint); }
@@ -130,7 +130,7 @@ dialog .fields { margin: 0; grid-template-columns: 1fr 1fr; }
 .route .r { text-align: right; }
 .route .dur { margin: 0; padding-top: 4px; border-top: 2px solid var(--rail); text-align: center; font-size: 13px; color: var(--faint); }
 .ticket .stub { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  border-left: 2px dashed var(--ink); background: var(--rail); color: var(--paper); font-size: 13px; }
+  border-left: 2px dashed var(--ink); background: var(--rail); color: #10141c; font-size: 13px; }
 /* 절취선 양끝의 홈 */
 .ticket .stub::before, .ticket .stub::after { content: ""; position: absolute; left: -10px; width: 18px; height: 18px; border-radius: 50%;
   background: var(--paper); border: 1.5px solid var(--ink); }
