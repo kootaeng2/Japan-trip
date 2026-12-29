@@ -11,12 +11,12 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+JP:wght@900&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
   <script>
-    // 화면이 그려지기 전에 적용해 깜빡임을 막는다. 저장한 값이 없으면 기기 설정을 따른다.
+    // 화면이 그려지기 전에 적용해 깜빡임을 막는다. 저장한 값이 없으면 밝은 화면.
     let t; try { t = localStorage.getItem('theme'); } catch {}
     // 스크립트가 실패하면 '불러오는 중'에 멈추지 않고 원인을 보여준다.
     const fail = (m) => { const s = document.getElementById('status'); if (s) { s.textContent = `화면을 불러오지 못했습니다. 새로고침하세요. (${m})`; s.className = 'warn'; } };
     addEventListener('error', (e) => fail(e.message || '파일을 받지 못함'));
-    document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    document.documentElement.dataset.theme = t || 'light';
   </script>
 </head>
 <body>
@@ -35,6 +35,12 @@
     <button>입장</button>
   </form>
   <main hidden>
+  <nav id="views" aria-label="화면">
+    <button type="button" data-view="plan">일정표</button>
+    <button type="button" data-view="places">가고 싶은 곳</button>
+  </nav>
+  <section id="places" aria-label="가고 싶은 곳" hidden></section>
+  <div id="plan">
   <section aria-labelledby="flights-h">
     <h2 id="flights-h">항공편</h2>
     <div id="flights"></div>
@@ -50,16 +56,17 @@
         <label>환율 입력일<input name="rateDate" type="date"></label>
       </form>
     </details>
+  </div>
   </main>
 
   <dialog id="editor" aria-label="일정 편집">
     <form method="dialog" id="item">
       <div class="fields">
         <label class="wide">제목<input name="title" required maxlength="80"></label>
-        <label>날짜<select name="day"></select></label>
+        <label data-when>날짜<select name="day"></select></label>
         <label>분류<select name="cat"><option>이동</option><option>식사</option><option>관광</option><option>쇼핑</option><option>숙소</option></select></label>
-        <label>시작<input name="start" type="time" required></label>
-        <label>종료<input name="end" type="time" required></label>
+        <label data-when>시작<input name="start" type="time" required></label>
+        <label data-when>종료<input name="end" type="time" required></label>
         <label class="wide">장소<input name="place" maxlength="120"></label>
         <label class="wide">지도 링크 (https://)<input name="map" type="url" pattern="https://.*"></label>
         <label>가격 (1인)<input name="price" type="number" min="0" placeholder="미정"></label>

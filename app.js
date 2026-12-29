@@ -1,4 +1,4 @@
-import { mins, num, overlaps, slot, toKRW } from './calc.js';
+import { mins, num, overlaps, slot, toKRW, likes } from './calc.js';
 import { openStore } from './store.js';
 import { START } from './data.js';
 
@@ -19,6 +19,15 @@ const dayLabel = (start, i) => {
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${'일월화수목금토'[d.getUTCDay()]})`;
 };
 
+const priceText = (i) => (num(i.price) === null ? '가격 미정' : `1인 ${(+i.price).toLocaleString('ko-KR')}${i.cur === 'JPY' ? '엔' : '원'}`);
+
+// 시작 시각이 없는 item 문서라 일정표에는 나오지 않는다. item- 으로 시작해 기존 Firestore 규칙을 그대로 쓴다.
+const PLACE = 'item-place-';
+// shortcut: 좋아요는 기기 단위이고 규칙의 20필드 제한으로 장소당 10여 대까지. 더 필요하면 로그인을 붙인다.
+let likeKey = `like_${crypto.randomUUID().slice(0, 8)}`;
+try { likeKey = localStorage.getItem('like-key') ?? likeKey; localStorage.setItem('like-key', likeKey); } catch {}
+
+let view = 'plan';
 let store, docs = {}, editing = null;
 // 여행 중이면 오늘 일차 탭을 먼저 연다.
 let current = Math.min(3, Math.max(0, Math.round((Date.parse(new Date().toLocaleDateString('sv-SE')) - Date.parse(START)) / 86400000)));
@@ -43,6 +52,7 @@ function buildStatic() {
   $('#trip').addEventListener('change', ({ target }) => target.checkValidity()
     ? store.patch('settings', { [target.name]: target.value })
     : target.reportValidity());
+  document.querySelectorAll('#views button').forEach((b) => b.addEventListener('click', () => { view = b.dataset.view; renderView(); }));
   $('#tabs').append(...[0, 1, 2, 3].map((day) => el('button', { type: 'button',
     onclick: () => { current = day; renderPlan(settings()); } }, `${day + 1}일차`, el('small', {}, dayLabel(START, day).replace(/^\d+월 /, '')))));
 }
@@ -91,12 +101,11 @@ function renderPlan(s) {
     const rows = mine.map((i) => {
       const krw = toKRW(i.price, i.cur, s.rate);
       if (krw === null) unknown++; else total += krw;
-      const price = num(i.price) === null ? '가격 미정' : `1인 ${(+i.price).toLocaleString('ko-KR')}${i.cur === 'JPY' ? '엔' : '원'}`;
       return el('li', { className: clash.has(i.id) ? 'clash' : '' },
         el('time', {}, i.start, el('span', {}, i.end ?? '')),
         el('div', {},
           el('button', { type: 'button', className: 'title', onclick: () => openEditor(i) }, String(i.title ?? '제목 없음')),
-          el('p', {}, `${slot(i.start)}, ${i.cat ?? ''}, ${price}`),
+          el('p', {}, `${slot(i.start)}, ${i.cat ?? ''}, ${priceText(i)}`),
           i.place && el('p', {}, String(i.place), ' ', link(i.map, '지도')),
           !i.place && link(i.map, '지도'),
           i.memo && el('p', { className: 'memo' }, String(i.memo)),
@@ -115,6 +124,39 @@ function renderPlan(s) {
   document.querySelectorAll('#tabs button').forEach((b, n) => { b.ariaPressed = String(n === current); });
 }
 
+function renderPlaces() {
+  const focused = document.activeElement?.id;
+  const planned = items();
+  const list = Object.entries(docs).filter(([id]) => id.startsWith(PLACE)).map(([id, d]) => ({ ...d, id }))
+    .sort((a, b) => likes(b) - likes(a) || String(a.title).localeCompare(String(b.title), 'ko'));
+  const rows = list.map((p) => {
+    const liked = p[likeKey] === true;
+    const when = planned.filter((i) => i.from === p.id).map((i) => `${i.day + 1}일차 ${i.start}`).join(', ');
+    return el('li', {},
+      el('button', { type: 'button', className: 'title', onclick: () => openEditor(p) }, String(p.title ?? '제목 없음')),
+      el('p', {}, `${p.cat ?? ''}, ${priceText(p)}`),
+      (p.place || p.map) && el('p', {}, String(p.place ?? ''), ' ', link(p.map, '지도') || ''),
+      p.memo && el('p', { className: 'memo' }, String(p.memo)),
+      when && el('p', {}, `일정에 있음: ${when}`),
+      el('div', { className: 'actions' },
+        el('button', { type: 'button', id: `like-${p.id}`, className: liked ? 'picked' : '', ariaPressed: String(liked),
+          onclick: () => store.patch(p.id, { [likeKey]: !liked }) }, `좋아요 ${likes(p)}`),
+        el('button', { type: 'button', onclick: () => openEditor({ ...p, id: undefined, from: p.id, day: current }) }, '일정에 추가')));
+  });
+  put($('#places'),
+    el('p', { className: 'actions' }, el('button', { type: 'button', onclick: () => openEditor({ isPlace: true, cat: '관광' }) }, '장소 추가')),
+    rows.length ? el('ul', { className: 'places' }, ...rows) : el('p', { className: 'hint' }, '아직 장소가 없습니다. 가고 싶은 곳을 추가하세요.'));
+  // 다시 그려도 좋아요 버튼의 키보드 포커스를 유지한다.
+  if (focused?.startsWith('like-')) document.getElementById(focused)?.focus();
+}
+
+function renderView() {
+  for (const b of document.querySelectorAll('#views button')) {
+    b.ariaPressed = String(b.dataset.view === view);
+    $(`#${b.dataset.view}`).hidden = b.dataset.view !== view;
+  }
+}
+
 function renderHeader(s) {
   $('#party').textContent = `${s.people}명`;
   const today = new Date().toLocaleDateString('sv-SE');
@@ -127,13 +169,22 @@ function render() {
   renderHeader(s);
   renderInfo();
   renderPlan(s);
+  renderPlaces();
+  renderView();
 }
 
 function openEditor(item) {
-  editing = item;
+  const isPlace = item.isPlace || !!item.id?.startsWith(PLACE);
+  editing = { ...item, isPlace };
   const form = $('#item'), s = settings();
   form.day.replaceChildren(...[0, 1, 2, 3].map((i) => new Option(dayLabel(s.start, i), i)));
   form.reset();
+  // 장소에는 날짜와 시각이 없다. disabled면 필수 검사와 저장에서 빠진다.
+  for (const label of form.querySelectorAll('[data-when]')) {
+    label.hidden = isPlace;
+    label.querySelector('input, select').disabled = isPlace;
+  }
+  $('#editor').ariaLabel = isPlace ? '장소 편집' : '일정 편집';
   for (const [k, v] of Object.entries(item)) if (form.elements[k]) form.elements[k].value = v ?? '';
   form.end.setCustomValidity('');
   form.querySelector('.danger').hidden = !item.id;
@@ -144,27 +195,27 @@ function openEditor(item) {
 $('#item').addEventListener('input', (e) => e.currentTarget.end.setCustomValidity(''));
 $('#item').addEventListener('submit', (e) => {
   const f = e.currentTarget;
-  if (e.submitter.value === 'save' && mins(f.end.value) <= mins(f.start.value)) {
+  if (e.submitter.value === 'save' && !editing.isPlace && mins(f.end.value) <= mins(f.start.value)) {
     e.preventDefault();
     f.end.setCustomValidity('종료는 시작보다 늦어야 합니다.');
     f.end.reportValidity();
-  } else if (e.submitter.value === 'delete' && !confirm('이 일정을 삭제할까요?')) e.preventDefault();
+  } else if (e.submitter.value === 'delete' && !confirm(`이 ${editing.isPlace ? '장소를' : '일정을'} 삭제할까요?`)) e.preventDefault();
 });
 $('#editor').addEventListener('close', () => {
   const action = $('#editor').returnValue, f = $('#item');
   if (action === 'delete') return store.remove(editing.id);
   if (action !== 'save') return;
   const data = Object.fromEntries(new FormData(f));
-  data.day = +data.day;
+  if (!editing.isPlace) data.day = +data.day;
   data.title = data.title.trim();
+  current = data.day ?? current;
   // 기존 항목은 바꾼 필드만 저장해 동행의 수정을 덮지 않는다.
   if (editing.id) {
     const changed = Object.fromEntries(Object.entries(data).filter(([k, v]) => v !== (editing[k] ?? '')));
     if (Object.keys(changed).length) store.patch(editing.id, changed);
-    current = data.day;
   } else {
-    current = data.day;
-    store.patch(`item-${crypto.randomUUID()}`, data);
+    if (editing.from) data.from = editing.from;
+    store.patch(`${editing.isPlace ? PLACE : 'item-'}${crypto.randomUUID()}`, data);
   }
 });
 

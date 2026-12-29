@@ -24,6 +24,9 @@ export function toKRW(price, cur, rate) {
   return num(rate) ? (p * rate) / 100 : null;
 }
 
+// 좋아요는 기기마다 like_<기기> 필드 하나. 동시에 눌러도 서로 덮지 않는다.
+export const likes = (doc) => Object.keys(doc).filter((k) => k.startsWith('like_') && doc[k] === true).length;
+
 export const slot = (t) => {
   const m = mins(t);
   return m < 660 ? '오전' : m < 840 ? '점심' : m < 1020 ? '오후' : m < 1260 ? '저녁' : '밤';
