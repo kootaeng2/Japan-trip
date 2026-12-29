@@ -23,11 +23,12 @@ const priceText = (i) => (num(i.price) === null ? '가격 미정' : `1인 ${(+i.
 
 // 시작 시각이 없는 item 문서라 일정표에는 나오지 않는다. item- 으로 시작해 기존 Firestore 규칙을 그대로 쓴다.
 const PLACE = 'item-place-';
-// shortcut: 좋아요는 기기 단위이고 규칙의 20필드 제한으로 장소당 10여 대까지. 더 필요하면 로그인을 붙인다.
+// shortcut: 좋아요는 기기 단위이고 규칙의 20필드 제한으로 장소당 8대까지. 더 필요하면 로그인을 붙인다.
 let likeKey = `like_${crypto.randomUUID().slice(0, 8)}`;
 try { likeKey = localStorage.getItem('like-key') ?? likeKey; localStorage.setItem('like-key', likeKey); } catch {}
 
 let view = 'plan';
+let map, pins, pinKey = '', picking = null; // picking: 지도를 누르면 핀을 찍을 장소 ID
 let store, docs = {}, editing = null;
 // 여행 중이면 오늘 일차 탭을 먼저 연다.
 let current = Math.min(3, Math.max(0, Math.round((Date.parse(new Date().toLocaleDateString('sv-SE')) - Date.parse(START)) / 86400000)));
@@ -52,7 +53,7 @@ function buildStatic() {
   $('#trip').addEventListener('change', ({ target }) => target.checkValidity()
     ? store.patch('settings', { [target.name]: target.value })
     : target.reportValidity());
-  document.querySelectorAll('#views button').forEach((b) => b.addEventListener('click', () => { view = b.dataset.view; renderView(); }));
+  document.querySelectorAll('#views button').forEach((b) => b.addEventListener('click', () => { view = b.dataset.view; renderView(); renderPlaces(); }));
   $('#tabs').append(...[0, 1, 2, 3].map((day) => el('button', { type: 'button',
     onclick: () => { current = day; renderPlan(settings()); } }, `${day + 1}일차`, el('small', {}, dayLabel(START, day).replace(/^\d+월 /, '')))));
 }
@@ -129,11 +130,17 @@ function renderPlaces() {
   const planned = items();
   const list = Object.entries(docs).filter(([id]) => id.startsWith(PLACE)).map(([id, d]) => ({ ...d, id }))
     .sort((a, b) => likes(b) - likes(a) || String(a.title).localeCompare(String(b.title), 'ko'));
-  const rows = list.map((p) => {
+  renderMap(list);
+  const rows = list.map((p, n) => {
     const liked = p[likeKey] === true;
     const when = planned.filter((i) => i.from === p.id).map((i) => `${i.day + 1}일차 ${i.start}`).join(', ');
-    return el('li', {},
-      el('button', { type: 'button', className: 'title', onclick: () => openEditor(p) }, String(p.title ?? '제목 없음')),
+    const photo = safeUrl(p.photo);
+    return el('li', { id: `row-${p.id}`, className: photo ? 'photo' : '' },
+      photo && el('figure', {},
+        el('img', { src: photo, alt: String(p.title ?? ''), onerror: (e) => e.target.remove() }),
+        p.credit && el('figcaption', {}, '사진: ', link(p.photoSrc, String(p.credit)) || String(p.credit))),
+      el('div', {},
+      el('button', { type: 'button', className: 'title', onclick: () => openEditor(p) }, `${n + 1}. ${p.title ?? '제목 없음'}`),
       el('p', {}, `${p.cat ?? ''}, ${priceText(p)}`),
       (p.place || p.map) && el('p', {}, String(p.place ?? ''), ' ', link(p.map, '지도') || ''),
       p.memo && el('p', { className: 'memo' }, String(p.memo)),
@@ -141,13 +148,77 @@ function renderPlaces() {
       el('div', { className: 'actions' },
         el('button', { type: 'button', id: `like-${p.id}`, className: liked ? 'picked' : '', ariaPressed: String(liked),
           onclick: () => store.patch(p.id, { [likeKey]: !liked }) }, `좋아요 ${likes(p)}`),
-        el('button', { type: 'button', onclick: () => openEditor({ ...p, id: undefined, from: p.id, day: current }) }, '일정에 추가')));
+        el('button', { type: 'button', onclick: () => openEditor({ ...p, id: undefined, from: p.id, day: current }) }, '일정에 추가'),
+        window.L && el('button', { type: 'button', onclick: () => {
+          picking = picking === p.id ? null : p.id;
+          renderPlaces();
+          if (picking) $('#map').scrollIntoView({ block: 'center' });
+        } }, picking === p.id ? '핀 찍기 취소' : hasPin(p) ? '핀 옮기기' : '핀 찍기'))));
   });
-  put($('#places'),
+  put($('#place-list'),
     el('p', { className: 'actions' }, el('button', { type: 'button', onclick: () => openEditor({ isPlace: true, cat: '관광' }) }, '장소 추가')),
     rows.length ? el('ul', { className: 'places' }, ...rows) : el('p', { className: 'hint' }, '아직 장소가 없습니다. 가고 싶은 곳을 추가하세요.'));
   // 다시 그려도 좋아요 버튼의 키보드 포커스를 유지한다.
   if (focused?.startsWith('like-')) document.getElementById(focused)?.focus();
+}
+
+const hasPin = (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng);
+
+function renderMap(list) {
+  // 지도를 못 받아도 목록은 그대로 쓴다. 숨겨진 상태에서는 크기가 0이라 탭을 열 때 만든다.
+  if (!window.L) { $('#map').hidden = true; $('#map-hint').textContent = '지도를 불러오지 못했습니다.'; return; }
+  if (view !== 'places') return;
+  if (!map) {
+    map = L.map('map').setView([34.6687, 135.5013], 12); // 난바
+    // OSM은 Referer 없는 요청을 막는다. 페이지 기본값은 no-referrer다.
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+    pins = L.layerGroup().addTo(map);
+    map.on('click', ({ latlng }) => {
+      if (!picking) return;
+      const id = picking;
+      picking = null;
+      store.patch(id, { lat: latlng.lat, lng: latlng.lng });
+    });
+  }
+  $('#map').classList.toggle('picking', !!picking);
+  const target = list.find((p) => p.id === picking);
+  const missing = list.filter((p) => !hasPin(p)).length;
+  $('#map-hint').textContent = target ? `지도에서 '${target.title}' 위치를 누르세요.` : missing ? `핀이 없는 장소 ${missing}곳은 '핀 찍기'로 표시할 수 있습니다.` : '';
+
+  // 같은 자리의 장소는 핀 하나로 묶는다.
+  const spots = new Map();
+  list.forEach((p, n) => {
+    if (!hasPin(p)) return;
+    const at = `${p.lat},${p.lng}`;
+    spots.set(at, [...(spots.get(at) ?? []), { ...p, n: n + 1 }]);
+  });
+  const key = JSON.stringify([...spots].map(([at, ps]) => [at, ps.map((p) => [p.n, p.title])]));
+  if (key === pinKey) return;
+  const where = (k) => JSON.parse(k || '[]').map(([at]) => at).sort().join();
+  const moved = where(key) !== where(pinKey);
+  pinKey = key;
+  pins.clearLayers();
+  for (const ps of spots.values()) {
+    L.marker([ps[0].lat, ps[0].lng], { title: ps.map((p) => p.title).join(', '),
+      icon: L.divIcon({ className: 'pin', iconSize: [0, 0], html: el('span', {}, ps.map((p) => p.n).join('·')) }) })
+      .bindPopup(el('div', {}, ...ps.map((p) => el('button', { type: 'button',
+        onclick: () => document.getElementById(`row-${p.id}`)?.scrollIntoView({ block: 'center' }) }, `${p.n}. ${p.title}`))))
+      // 멀리서 보면 핀이 겹치므로 누르면 그 자리로 확대한다.
+      .on('click', ({ latlng }) => { if (map.getZoom() < 15) map.setView(latlng, 15); })
+      .addTo(pins);
+  }
+  if (moved && spots.size) map.fitBounds([...spots.values()].map(([p]) => [p.lat, p.lng]), { padding: [40, 40], maxZoom: 15 });
+}
+
+// 장소 이름만 OpenStreetMap 검색에 보내 간사이 안에서 좌표를 찾는다. 못 찾으면 핀 없이 두고 직접 찍게 한다.
+async function locate(id, name) {
+  let hit;
+  try {
+    const q = new URLSearchParams({ q: name, format: 'jsonv2', limit: 1, countrycodes: 'jp', viewbox: '135.0,35.2,136.0,34.3', bounded: 1 });
+    [hit] = await (await fetch(`https://nominatim.openstreetmap.org/search?${q}`, { referrerPolicy: 'strict-origin-when-cross-origin' })).json();
+  } catch {}
+  if (docs[id]) store.patch(id, { lat: hit ? +hit.lat : null, lng: hit ? +hit.lon : null });
 }
 
 function renderView() {
@@ -184,6 +255,8 @@ function openEditor(item) {
     label.hidden = isPlace;
     label.querySelector('input, select').disabled = isPlace;
   }
+  const photo = form.querySelector('[data-place]');
+  photo.hidden = photo.querySelector('input').disabled = !isPlace;
   $('#editor').ariaLabel = isPlace ? '장소 편집' : '일정 편집';
   for (const [k, v] of Object.entries(item)) if (form.elements[k]) form.elements[k].value = v ?? '';
   form.end.setCustomValidity('');
@@ -212,10 +285,15 @@ $('#editor').addEventListener('close', () => {
   // 기존 항목은 바꾼 필드만 저장해 동행의 수정을 덮지 않는다.
   if (editing.id) {
     const changed = Object.fromEntries(Object.entries(data).filter(([k, v]) => v !== (editing[k] ?? '')));
+    // 사진을 바꾸면 이전 사진의 출처는 지운다.
+    if ('photo' in changed) Object.assign(changed, { credit: '', photoSrc: '' });
     if (Object.keys(changed).length) store.patch(editing.id, changed);
+    if (editing.isPlace && 'place' in changed) locate(editing.id, data.place || data.title);
   } else {
     if (editing.from) data.from = editing.from;
-    store.patch(`${editing.isPlace ? PLACE : 'item-'}${crypto.randomUUID()}`, data);
+    const id = `${editing.isPlace ? PLACE : 'item-'}${crypto.randomUUID()}`;
+    store.patch(id, data);
+    if (editing.isPlace) locate(id, data.place || data.title);
   }
 });
 

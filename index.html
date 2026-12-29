@@ -9,7 +9,9 @@
   <title>겨울 일본 3박4일 수첩</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+JP:wght@900&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
   <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
   <script>
     // 화면이 그려지기 전에 적용해 깜빡임을 막는다. 저장한 값이 없으면 밝은 화면.
     let t; try { t = localStorage.getItem('theme'); } catch {}
@@ -39,7 +41,11 @@
     <button type="button" data-view="plan">일정표</button>
     <button type="button" data-view="places">가고 싶은 곳</button>
   </nav>
-  <section id="places" aria-label="가고 싶은 곳" hidden></section>
+  <section id="places" aria-label="가고 싶은 곳" hidden>
+    <div id="map"></div>
+    <p id="map-hint" class="hint" role="status"></p>
+    <div id="place-list"></div>
+  </section>
   <div id="plan">
   <section aria-labelledby="flights-h">
     <h2 id="flights-h">항공편</h2>
@@ -69,6 +75,7 @@
         <label data-when>종료<input name="end" type="time" required></label>
         <label class="wide">장소<input name="place" maxlength="120"></label>
         <label class="wide">지도 링크 (https://)<input name="map" type="url" pattern="https://.*"></label>
+        <label class="wide" data-place>사진 주소 (https://)<input name="photo" type="url" pattern="https://.*" maxlength="1000"></label>
         <label>가격 (1인)<input name="price" type="number" min="0" placeholder="미정"></label>
         <label>통화<select name="cur"><option>JPY</option><option>KRW</option></select></label>
         <label class="wide">메모<textarea name="memo" rows="3" maxlength="500"></textarea></label>
