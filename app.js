@@ -27,6 +27,9 @@ const PLACE = 'item-place-';
 let likeKey = `like_${crypto.randomUUID().slice(0, 8)}`;
 try { likeKey = localStorage.getItem('like-key') ?? likeKey; localStorage.setItem('like-key', likeKey); } catch {}
 
+const deleteButton = (d) => el('button', { type: 'button', className: 'danger', ariaLabel: `${d.title ?? '제목 없음'} 삭제`,
+  onclick: () => { if (confirm(`'${d.title ?? '제목 없음'}'을(를) 삭제할까요? 되돌릴 수 없습니다.`)) store.remove(d.id); } }, '삭제');
+
 let view = 'plan';
 let map, pins, pinKey = '', picking = null; // picking: 지도를 누르면 핀을 찍을 장소 ID
 let store, docs = {}, editing = null;
@@ -110,7 +113,8 @@ function renderPlan(s) {
           i.place && el('p', {}, String(i.place), ' ', link(i.map, '지도')),
           !i.place && link(i.map, '지도'),
           i.memo && el('p', { className: 'memo' }, String(i.memo)),
-          clash.has(i.id) && el('p', { className: 'warn' }, '다른 일정과 시간이 겹칩니다.')));
+          clash.has(i.id) && el('p', { className: 'warn' }, '다른 일정과 시간이 겹칩니다.'),
+          el('div', { className: 'actions' }, deleteButton(i))));
     });
     grand += total;
     return el('article', { hidden: day !== current },
@@ -153,7 +157,8 @@ function renderPlaces() {
           picking = picking === p.id ? null : p.id;
           renderPlaces();
           if (picking) $('#map').scrollIntoView({ block: 'center' });
-        } }, picking === p.id ? '핀 찍기 취소' : hasPin(p) ? '핀 옮기기' : '핀 찍기'))));
+        } }, picking === p.id ? '핀 찍기 취소' : hasPin(p) ? '핀 옮기기' : '핀 찍기'),
+        deleteButton(p))));
   });
   put($('#place-list'),
     el('p', { className: 'actions' }, el('button', { type: 'button', onclick: () => openEditor({ isPlace: true, cat: '관광' }) }, '장소 추가')),
@@ -178,7 +183,7 @@ function renderMap(list) {
       if (!picking) return;
       const id = picking;
       picking = null;
-      store.patch(id, { lat: latlng.lat, lng: latlng.lng });
+      if (docs[id]) store.patch(id, { lat: latlng.lat, lng: latlng.lng });
     });
   }
   $('#map').classList.toggle('picking', !!picking);
