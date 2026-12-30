@@ -23,7 +23,7 @@ const priceText = (i) => (num(i.price) === null ? '가격 미정' : `1인 ${(+i.
 
 // 시작 시각이 없는 item 문서라 일정표에는 나오지 않는다. item- 으로 시작해 기존 Firestore 규칙을 그대로 쓴다.
 const PLACE = 'item-place-';
-// shortcut: 좋아요는 기기 단위이고 규칙의 20필드 제한으로 장소당 7대까지. 더 필요하면 로그인을 붙인다.
+// shortcut: 좋아요는 기기 단위이고 규칙의 20필드 제한으로 장소당 6대까지. 더 필요하면 로그인을 붙인다.
 let likeKey = `like_${crypto.randomUUID().slice(0, 8)}`;
 try { likeKey = localStorage.getItem('like-key') ?? likeKey; localStorage.setItem('like-key', likeKey); } catch {}
 
@@ -31,6 +31,7 @@ const deleteButton = (d) => el('button', { type: 'button', className: 'danger', 
   onclick: () => { if (confirm(`'${d.title ?? '제목 없음'}'을(를) 삭제할까요? 되돌릴 수 없습니다.`)) store.remove(d.id); } }, '삭제');
 
 let view = 'plan';
+let filter = { cat: '', area: '', book: false };
 let map, pins, pinKey = '', picking = null; // picking: 지도를 누르면 핀을 찍을 장소 ID
 let store, docs = {}, editing = null;
 // 여행 중이면 오늘 일차 탭을 먼저 연다.
@@ -53,9 +54,6 @@ const fill = (input, value) => { if (input !== document.activeElement) input.val
 
 function buildStatic() {
   $('#trip').addEventListener('submit', (e) => e.preventDefault());
-  // 지역 목록은 편집 창의 선택지 하나로 관리한다.
-  $('#filter').area.append(...[...$('#item').area.options].slice(1).map((o) => new Option(o.value)));
-  $('#filter').addEventListener('change', () => { picking = null; renderPlaces(); });
   $('#trip').addEventListener('change', ({ target }) => target.checkValidity()
     ? store.patch('settings', { [target.name]: target.value })
     : target.reportValidity());
@@ -135,12 +133,26 @@ function renderPlan(s) {
 function renderPlaces() {
   const focused = document.activeElement?.id;
   const planned = items();
-  const { cat, area } = $('#filter'), areas = [...$('#item').area.options].map((o) => o.value);
-  // 목록에 없는 지역 값과 빈 값은 '지역 미정'으로 맨 뒤에 둔다.
-  const areaOf = (p) => areas.indexOf(p.area) > 0 ? areas.indexOf(p.area) : areas.length;
-  const list = Object.entries(docs).filter(([id]) => id.startsWith(PLACE)).map(([id, d]) => ({ ...d, id }))
-    .filter((p) => (!cat.value || p.cat === cat.value) && (!area.value || p.area === area.value))
-    .sort((a, b) => areaOf(a) - areaOf(b) || likes(b) - likes(a) || String(a.title).localeCompare(String(b.title), 'ko'));
+  // 지역 목록은 편집 창의 선택지가 기준. 목록에 없는 값과 빈 값은 '지역 미정'으로 맨 뒤에 둔다.
+  const areas = [...[...$('#item').area.options].slice(1).map((o) => o.value), '지역 미정'];
+  const areaOf = (p) => (areas.includes(p.area) ? p.area : '지역 미정');
+  const all = Object.entries(docs).filter(([id]) => id.startsWith(PLACE)).map(([id, d]) => ({ ...d, id }))
+    .sort((a, b) => areas.indexOf(areaOf(a)) - areas.indexOf(areaOf(b)) || likes(b) - likes(a) || String(a.title).localeCompare(String(b.title), 'ko'));
+  const byKind = all.filter((p) => (!filter.cat || p.cat === filter.cat) && (!filter.book || p.book));
+  const list = byKind.filter((p) => !filter.area || areaOf(p) === filter.area);
+  const chip = (text, change, on, count) => el('button', { type: 'button', id: `chip-${text}`, ariaPressed: String(on),
+    onclick: () => { filter = { ...filter, ...change }; picking = null; renderPlaces(); } }, text, count != null && el('small', {}, ` ${count}`));
+  const must = all.filter((p) => p.book === '필수').length, should = all.filter((p) => p.book === '권장').length;
+  put($('#filter'),
+    el('div', { className: 'head' }, el('h2', {}, '맛집·할거리 후보'),
+      el('button', { type: 'button', onclick: () => openEditor({ isPlace: true, cat: filter.cat || '관광', area: filter.area === '지역 미정' ? '' : filter.area }) }, '+ 추가')),
+    el('p', { className: 'hint' }, '가고 싶은 곳에 좋아요를 누르고, 일정에 추가로 날짜를 정해 옮기세요.'),
+    must + should > 0 && el('div', { className: 'notice' }, el('b', {}, `예약 필수 ${must}곳, 권장 ${should}곳`), el('br'), '1월 초는 연휴라 붐빌 수 있으니 미리 예약하세요.'),
+    el('div', { className: 'chips', role: 'group', ariaLabel: '지역' }, chip('전체', { area: '' }, !filter.area, byKind.length),
+      ...areas.filter((a) => a === filter.area || all.some((p) => areaOf(p) === a))
+        .map((a) => chip(a, { area: a }, filter.area === a, byKind.filter((p) => areaOf(p) === a).length))),
+    el('div', { className: 'chips', role: 'group', ariaLabel: '종류' }, ...[['모든 종류', ''], ['음식', '식사'], ['관광', '관광'], ['쇼핑', '쇼핑']]
+      .map(([text, cat]) => chip(text, { cat }, filter.cat === cat)), chip('예약 필요한 곳만', { book: !filter.book }, filter.book)));
   renderMap(list);
   const rows = list.map((p, n) => {
     const liked = p[likeKey] === true;
@@ -152,7 +164,7 @@ function renderPlaces() {
         p.credit && el('figcaption', {}, '사진: ', link(p.photoSrc, String(p.credit)) || String(p.credit))),
       el('div', {},
       el('button', { type: 'button', className: 'title', onclick: () => openEditor(p) }, `${n + 1}. ${p.title ?? '제목 없음'}`),
-      el('p', {}, `${p.cat ?? ''}, ${priceText(p)}`),
+      el('p', {}, `${p.cat ?? ''}, ${priceText(p)}`, p.book && el('em', {}, `, 예약 ${p.book}`)),
       (p.place || p.map) && el('p', {}, String(p.place ?? ''), ' ', link(p.map, '지도') || ''),
       p.memo && el('p', { className: 'memo' }, String(p.memo)),
       when && el('p', {}, `일정에 있음: ${when}`),
@@ -168,14 +180,13 @@ function renderPlaces() {
         deleteButton(p))));
   });
   put($('#place-list'),
-    el('p', { className: 'actions' }, el('button', { type: 'button', onclick: () => openEditor({ isPlace: true, cat: cat.value || '관광', area: area.value }) }, '장소 추가')),
-    ...[...areas.slice(1), '지역 미정'].flatMap((name, n) => {
-      const mine = rows.filter((_, i) => areaOf(list[i]) === n + 1);
+    ...areas.flatMap((name) => {
+      const mine = rows.filter((_, i) => areaOf(list[i]) === name);
       return mine.length ? [el('h2', {}, `${name} ${mine.length}곳`), el('ul', { className: 'places' }, ...mine)] : [];
     }),
-    !rows.length && el('p', { className: 'hint' }, cat.value || area.value ? '조건에 맞는 장소가 없습니다.' : '아직 장소가 없습니다. 가고 싶은 곳을 추가하세요.'));
-  // 다시 그려도 좋아요 버튼의 키보드 포커스를 유지한다.
-  if (focused?.startsWith('like-')) document.getElementById(focused)?.focus();
+    !rows.length && el('p', { className: 'hint' }, all.length ? '조건에 맞는 장소가 없습니다.' : '아직 장소가 없습니다. 가고 싶은 곳을 추가하세요.'));
+  // 다시 그려도 좋아요·필터 버튼의 키보드 포커스를 유지한다.
+  if (/^(like|chip)-/.test(focused)) document.getElementById(focused)?.focus();
 }
 
 const hasPin = (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng);

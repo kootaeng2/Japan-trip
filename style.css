@@ -49,6 +49,17 @@ nav button[aria-pressed=true] { background: var(--ink); color: var(--paper); fon
 .places li { padding: 10px 0 14px; border-bottom: 1px solid var(--rule); font-size: 15px; }
 .places .actions { margin-top: 8px; }
 .timetable .actions { margin-top: 4px; }
+.head { display: flex; align-items: center; justify-content: space-between; margin-top: 24px; }
+.head h2 { margin: 0; font-size: 22px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chips button, .head button { border-radius: 20px; padding: 6px 14px; font-size: 15px; font-weight: 600; }
+.chips small { color: var(--faint); font-size: 13px; }
+.chips button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.chips button[aria-pressed=true] small { color: inherit; }
+.head button { border-color: var(--link); color: var(--link); }
+.notice { margin-top: 12px; padding: 10px 14px; background: var(--sheet); border: 1px solid var(--signal); border-radius: 8px; font-size: 15px; }
+.notice b { color: var(--signal); }
+
 #place-list h2 { margin: 28px 0 8px; }
 #map { height: 320px; margin-top: 16px; border: 1px solid var(--ink); isolation: isolate; }
 #map.picking { cursor: crosshair; }
