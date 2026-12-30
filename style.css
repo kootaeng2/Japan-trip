@@ -125,7 +125,9 @@ dialog .fields { margin: 0; grid-template-columns: 1fr 1fr; }
 .ticket-plain { padding: 12px 14px; background: var(--sheet); border: 1.5px solid var(--ink); }
 .ticket-plain h3 { font: 26px/1.2 var(--head); margin-bottom: 6px; }
 .ticket-plain .air { margin: 0 0 6px; font-size: 15px; color: var(--faint); }
-.ticket-plain dl { margin: 10px 0 0; padding-top: 10px; border-top: 2px dashed var(--rule); }
+.ticket-plain dl { display: block; margin: 10px 0 0; padding-top: 10px; border-top: 2px dashed var(--rule); }
+.ticket-plain dl div { justify-content: flex-start; }
+.ticket-plain dt { flex: 0 0 72px; }
 .ticket-plain dt::before { display: none; }
 .ticket-plain dd { font-weight: 700; }
 /* 탑승권 */
