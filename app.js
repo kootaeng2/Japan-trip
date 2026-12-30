@@ -134,7 +134,7 @@ function renderPlaces() {
   const focused = document.activeElement?.id;
   const planned = items();
   // 지역 목록은 편집 창의 선택지가 기준. 목록에 없는 값과 빈 값은 '지역 미정'으로 맨 뒤에 둔다.
-  const areas = [...[...$('#item').area.options].slice(1).map((o) => o.value), '지역 미정'];
+  const areas = [...[...$('#item').area].slice(1).map((o) => o.value), '지역 미정'];
   const areaOf = (p) => (areas.includes(p.area) ? p.area : '지역 미정');
   const all = Object.entries(docs).filter(([id]) => id.startsWith(PLACE)).map(([id, d]) => ({ ...d, id }))
     .sort((a, b) => areas.indexOf(areaOf(a)) - areas.indexOf(areaOf(b)) || likes(b) - likes(a) || String(a.title).localeCompare(String(b.title), 'ko'));
@@ -211,7 +211,7 @@ function renderMap(list) {
   $('#map').classList.toggle('picking', !!picking);
   const target = list.find((p) => p.id === picking);
   const missing = list.filter((p) => !hasPin(p)).length;
-  $('#map-hint').textContent = target ? `지도에서 '${target.title}' 위치를 누르세요.` : missing ? `핀이 없는 장소 ${missing}곳은 '핀 찍기'로 표시할 수 있습니다.` : '';
+  $('#map-hint').textContent = target ? `${hasPin(target) ? '' : '핀이 아직 없습니다. '}지도에서 '${target.title}' 위치를 누르세요.` : missing ? `핀이 없는 장소 ${missing}곳은 '핀 찍기'로 표시할 수 있습니다.` : '';
 
   // 같은 자리의 장소는 핀 하나로 묶는다.
   const spots = new Map();
@@ -239,13 +239,19 @@ function renderMap(list) {
 }
 
 // 장소 이름만 OpenStreetMap 검색에 보내 간사이 안에서 좌표를 찾는다. 못 찾으면 핀 없이 두고 직접 찍게 한다.
-async function locate(id, name) {
+async function locate(id, name, isNew) {
   let hit;
   try {
     const q = new URLSearchParams({ q: name, format: 'jsonv2', limit: 1, countrycodes: 'jp', viewbox: '135.0,35.2,136.0,34.3', bounded: 1 });
     [hit] = await (await fetch(`https://nominatim.openstreetmap.org/search?${q}`, { referrerPolicy: 'strict-origin-when-cross-origin' })).json();
   } catch {}
   if (docs[id]) store.patch(id, { lat: hit ? +hit.lat : null, lng: hit ? +hit.lon : null });
+  // 새 장소를 못 찾으면 바로 지도를 눌러 찍을 수 있게 한다.
+  if (isNew && !hit && docs[id] && window.L && view === 'places' && !picking && !$('#editor').open) {
+    picking = id;
+    renderPlaces();
+    $('#map').scrollIntoView({ block: 'center' });
+  }
 }
 
 function renderView() {
@@ -278,19 +284,23 @@ function openEditor(item) {
   form.day.replaceChildren(...[0, 1, 2, 3].map((i) => new Option(dayLabel(s.start, i), i)));
   form.reset();
   // 장소에는 날짜와 시각이 없다. disabled면 필수 검사와 저장에서 빠진다.
-  for (const label of form.querySelectorAll('[data-when]')) {
-    label.hidden = isPlace;
-    label.querySelector('input, select').disabled = isPlace;
+  // 새 장소는 이름·분류·지역만 받고, 나머지는 저장한 뒤 제목을 눌러 채운다.
+  const quick = isPlace && !item.id;
+  for (const box of form.querySelectorAll('[data-when], [data-place], [data-more]')) {
+    const { when, place, more } = box.dataset;
+    const off = (when != null && isPlace) || (place != null && !isPlace) || (more != null && quick);
+    box.hidden = off;
+    (box.matches('fieldset') ? box : box.querySelector('input, select, textarea')).disabled = off;
   }
-  for (const label of form.querySelectorAll('[data-place]')) {
-    label.hidden = label.querySelector('input, select').disabled = !isPlace;
-  }
+  $('#title-label').textContent = isPlace ? '장소 이름' : '제목';
   $('#editor').ariaLabel = isPlace ? '장소 편집' : '일정 편집';
   for (const [k, v] of Object.entries(item)) if (form.elements[k]) form.elements[k].value = v ?? '';
   form.end.setCustomValidity('');
   form.querySelector('.danger').hidden = !item.id;
   $('#editor').returnValue = '';
   $('#editor').showModal();
+  for (const r of form.querySelectorAll('.pick :checked')) r.parentNode.scrollIntoView({ block: 'nearest', inline: 'center' });
+  $('#editor').scrollTop = 0;
 }
 
 $('#item').addEventListener('input', (e) => e.currentTarget.end.setCustomValidity(''));
@@ -320,8 +330,10 @@ $('#editor').addEventListener('close', () => {
   } else {
     if (editing.from) data.from = editing.from;
     const id = `${editing.isPlace ? PLACE : 'item-'}${crypto.randomUUID()}`;
+    // 걸러 둔 조건 때문에 방금 추가한 장소와 핀이 안 보이는 일을 막는다.
+    if (editing.isPlace) filter = { cat: '', area: '', book: false };
     store.patch(id, data);
-    if (editing.isPlace) locate(id, data.place || data.title);
+    if (editing.isPlace) locate(id, data.title, true);
   }
 });
 

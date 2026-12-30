@@ -77,6 +77,18 @@ nav button[aria-pressed=true] { background: var(--ink); color: var(--paper); fon
 .fields label { display: flex; flex-direction: column; justify-content: end; gap: 2px; min-width: 0; font-size: 14px; color: var(--faint); }
 .fields input, .fields select, .fields textarea { width: 100%; min-width: 0; font-size: 16px; color: var(--ink); }
 .wide { grid-column: 1 / -1; }
+/* 좌우로 넘기는 선택 버튼 */
+.pick { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 0; border: 0; }
+.pick legend { padding: 0; font-size: 14px; color: var(--faint); }
+.pick div { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
+.pick label { position: relative; flex: none; display: block; padding: 7px 14px; border: 1px solid var(--rule); border-radius: 20px;
+  background: var(--sheet); color: var(--ink); font-size: 15px; font-weight: 600; white-space: nowrap; }
+/* 지역은 이름이 길어 넘기지 않고 두 줄로 보여준다. */
+.pick[data-place] div { flex-wrap: wrap; gap: 6px 4px; }
+.pick[data-place] label { padding: 7px 8px; font-size: 13px; }
+.pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pick label:has(:checked) { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.pick label:has(:focus-visible) { outline: 2px solid var(--rail); outline-offset: 1px; }
 
 details { border-top: 1px solid var(--rule); }
 details:last-child { border-bottom: 1px solid var(--rule); }

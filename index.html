@@ -69,19 +69,19 @@
   <dialog id="editor" aria-label="일정 편집">
     <form method="dialog" id="item">
       <div class="fields">
-        <label class="wide">제목<input name="title" required maxlength="80"></label>
+        <label class="wide"><span id="title-label">제목</span><input name="title" required maxlength="80"></label>
         <label data-when>날짜<select name="day"></select></label>
-        <label>분류<select name="cat"><option>이동</option><option>식사</option><option>관광</option><option>쇼핑</option><option>숙소</option></select></label>
+        <fieldset class="pick"><legend>분류</legend><div><label><input type="radio" name="cat" value="이동" checked>이동</label><label><input type="radio" name="cat" value="식사">식사</label><label><input type="radio" name="cat" value="관광">관광</label><label><input type="radio" name="cat" value="쇼핑">쇼핑</label><label><input type="radio" name="cat" value="숙소">숙소</label></div></fieldset>
+        <fieldset class="pick" data-place><legend>지역</legend><div><label><input type="radio" name="area" value="" checked>미정</label><label><input type="radio" name="area" value="난바·신사이바시">난바·신사이바시</label><label><input type="radio" name="area" value="신세카이·덴노지">신세카이·덴노지</label><label><input type="radio" name="area" value="우메다">우메다</label><label><input type="radio" name="area" value="오사카성·츠루하시">오사카성·츠루하시</label><label><input type="radio" name="area" value="항구·외곽">항구·외곽</label></div></fieldset>
         <label data-when>시작<input name="start" type="time" required></label>
         <label data-when>종료<input name="end" type="time" required></label>
-        <label class="wide">장소<input name="place" maxlength="120"></label>
-        <label class="wide">지도 링크 (https://)<input name="map" type="url" pattern="https://.*"></label>
-        <label data-place>지역<select name="area"><option value="">미정</option><option>난바·신사이바시</option><option>신세카이·덴노지</option><option>우메다</option><option>오사카성·츠루하시</option><option>항구·외곽</option></select></label>
-        <label data-place>예약<select name="book"><option value="">필요 없음·모름</option><option>권장</option><option>필수</option></select></label>
-        <label class="wide" data-place>사진 주소 (https://)<input name="photo" type="url" pattern="https://.*" maxlength="1000"></label>
-        <label>가격 (1인)<input name="price" type="number" min="0" placeholder="미정"></label>
-        <label>통화<select name="cur"><option>JPY</option><option>KRW</option></select></label>
-        <label class="wide">메모<textarea name="memo" rows="3" maxlength="500"></textarea></label>
+        <label class="wide" data-more>장소<input name="place" maxlength="120"></label>
+        <label class="wide" data-more>지도 링크 (https://)<input name="map" type="url" pattern="https://.*"></label>
+        <label data-place data-more>예약<select name="book"><option value="">필요 없음·모름</option><option>권장</option><option>필수</option></select></label>
+        <label class="wide" data-place data-more>사진 주소 (https://)<input name="photo" type="url" pattern="https://.*" maxlength="1000"></label>
+        <label data-more>가격 (1인)<input name="price" type="number" min="0" placeholder="미정"></label>
+        <label data-more>통화<select name="cur"><option>JPY</option><option>KRW</option></select></label>
+        <label class="wide" data-more>메모<textarea name="memo" rows="3" maxlength="500"></textarea></label>
       </div>
       <p class="actions">
         <button value="save">저장</button>
