@@ -23,7 +23,7 @@ const priceText = (i) => (num(i.price) === null ? '가격 미정' : `1인 ${(+i.
 
 // 시작 시각이 없는 item 문서라 일정표에는 나오지 않는다. item- 으로 시작해 기존 Firestore 규칙을 그대로 쓴다.
 const PLACE = 'item-place-';
-// shortcut: 좋아요는 기기 단위이고 규칙의 20필드 제한으로 장소당 8대까지. 더 필요하면 로그인을 붙인다.
+// shortcut: 좋아요는 기기 단위이고 규칙의 20필드 제한으로 장소당 7대까지. 더 필요하면 로그인을 붙인다.
 let likeKey = `like_${crypto.randomUUID().slice(0, 8)}`;
 try { likeKey = localStorage.getItem('like-key') ?? likeKey; localStorage.setItem('like-key', likeKey); } catch {}
 
@@ -53,6 +53,9 @@ const fill = (input, value) => { if (input !== document.activeElement) input.val
 
 function buildStatic() {
   $('#trip').addEventListener('submit', (e) => e.preventDefault());
+  // 지역 목록은 편집 창의 선택지 하나로 관리한다.
+  $('#filter').area.append(...[...$('#item').area.options].slice(1).map((o) => new Option(o.value)));
+  $('#filter').addEventListener('change', () => { picking = null; renderPlaces(); });
   $('#trip').addEventListener('change', ({ target }) => target.checkValidity()
     ? store.patch('settings', { [target.name]: target.value })
     : target.reportValidity());
@@ -132,8 +135,12 @@ function renderPlan(s) {
 function renderPlaces() {
   const focused = document.activeElement?.id;
   const planned = items();
+  const { cat, area } = $('#filter'), areas = [...$('#item').area.options].map((o) => o.value);
+  // 목록에 없는 지역 값과 빈 값은 '지역 미정'으로 맨 뒤에 둔다.
+  const areaOf = (p) => areas.indexOf(p.area) > 0 ? areas.indexOf(p.area) : areas.length;
   const list = Object.entries(docs).filter(([id]) => id.startsWith(PLACE)).map(([id, d]) => ({ ...d, id }))
-    .sort((a, b) => likes(b) - likes(a) || String(a.title).localeCompare(String(b.title), 'ko'));
+    .filter((p) => (!cat.value || p.cat === cat.value) && (!area.value || p.area === area.value))
+    .sort((a, b) => areaOf(a) - areaOf(b) || likes(b) - likes(a) || String(a.title).localeCompare(String(b.title), 'ko'));
   renderMap(list);
   const rows = list.map((p, n) => {
     const liked = p[likeKey] === true;
@@ -161,8 +168,12 @@ function renderPlaces() {
         deleteButton(p))));
   });
   put($('#place-list'),
-    el('p', { className: 'actions' }, el('button', { type: 'button', onclick: () => openEditor({ isPlace: true, cat: '관광' }) }, '장소 추가')),
-    rows.length ? el('ul', { className: 'places' }, ...rows) : el('p', { className: 'hint' }, '아직 장소가 없습니다. 가고 싶은 곳을 추가하세요.'));
+    el('p', { className: 'actions' }, el('button', { type: 'button', onclick: () => openEditor({ isPlace: true, cat: cat.value || '관광', area: area.value }) }, '장소 추가')),
+    ...[...areas.slice(1), '지역 미정'].flatMap((name, n) => {
+      const mine = rows.filter((_, i) => areaOf(list[i]) === n + 1);
+      return mine.length ? [el('h2', {}, `${name} ${mine.length}곳`), el('ul', { className: 'places' }, ...mine)] : [];
+    }),
+    !rows.length && el('p', { className: 'hint' }, cat.value || area.value ? '조건에 맞는 장소가 없습니다.' : '아직 장소가 없습니다. 가고 싶은 곳을 추가하세요.'));
   // 다시 그려도 좋아요 버튼의 키보드 포커스를 유지한다.
   if (focused?.startsWith('like-')) document.getElementById(focused)?.focus();
 }
@@ -260,8 +271,9 @@ function openEditor(item) {
     label.hidden = isPlace;
     label.querySelector('input, select').disabled = isPlace;
   }
-  const photo = form.querySelector('[data-place]');
-  photo.hidden = photo.querySelector('input').disabled = !isPlace;
+  for (const label of form.querySelectorAll('[data-place]')) {
+    label.hidden = label.querySelector('input, select').disabled = !isPlace;
+  }
   $('#editor').ariaLabel = isPlace ? '장소 편집' : '일정 편집';
   for (const [k, v] of Object.entries(item)) if (form.elements[k]) form.elements[k].value = v ?? '';
   form.end.setCustomValidity('');

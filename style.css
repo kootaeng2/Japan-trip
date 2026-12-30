@@ -45,10 +45,11 @@ nav button { flex: 1; border: 0; border-radius: 0; background: none; min-height:
 nav button[aria-pressed=true] { background: var(--ink); color: var(--paper); font-weight: 600; }
 
 #views { position: static; margin-top: 24px; }
-.places { list-style: none; margin: 16px 0; padding: 0; border-top: 1px solid var(--rule); }
+.places { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .places li { padding: 10px 0 14px; border-bottom: 1px solid var(--rule); font-size: 15px; }
 .places .actions { margin-top: 8px; }
 .timetable .actions { margin-top: 4px; }
+#place-list h2 { margin: 28px 0 8px; }
 #map { height: 320px; margin-top: 16px; border: 1px solid var(--ink); isolation: isolate; }
 #map.picking { cursor: crosshair; }
 .pin span { display: block; width: max-content; min-width: 26px; padding: 0 6px; transform: translate(-50%, -100%); border: 2px solid #fff; border-radius: 13px 13px 13px 0;
