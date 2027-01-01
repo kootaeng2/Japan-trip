@@ -254,6 +254,34 @@ async function locate(id, name, isNew) {
   }
 }
 
+// 예약 방법은 장소처럼 시작 시각이 없는 item 문서라 일정표에는 나오지 않는다.
+const BOOK = 'item-book-';
+function renderBooks() {
+  const focused = document.activeElement?.id;
+  const list = Object.entries(docs).filter(([id]) => id.startsWith(BOOK)).map(([id, d]) => ({ ...d, id }))
+    .sort((a, b) => (num(a.order) ?? 999) - (num(b.order) ?? 999));
+  const todo = list.filter((b) => b.need === true), left = todo.filter((b) => b.done !== true).length;
+  const row = (b) => {
+    const tel = String(b.tel ?? '').replace(/[^\d+]/g, '');
+    return el('li', { className: b.done === true ? 'done' : '' },
+      el('h3', {}, String(b.title ?? '제목 없음')),
+      el('p', {}, String(b.when ?? ''), b.status && el('em', {}, `, ${b.status}`)),
+      el('ol', {}, ...String(b.how ?? '').split('\n').filter(Boolean).map((t) => el('li', {}, t))),
+      (safeUrl(b.link) || tel) && el('p', { className: 'links' }, link(b.link, String(b.linkText || '예약 페이지')) || '', ' ', tel && el('a', { href: `tel:${tel}` }, `전화 ${b.tel}`)),
+      b.need === true && el('div', { className: 'actions' }, el('button', { type: 'button', id: `book-${b.id}`, className: b.done === true ? 'picked' : '', ariaPressed: String(b.done === true),
+        onclick: () => store.patch(b.id, { done: b.done !== true }) }, b.done === true ? '완료함' : '완료로 표시')));
+  };
+  const rest = list.filter((b) => b.need !== true);
+  put($('#books'),
+    el('div', { className: 'head' }, el('h2', {}, '예약 정리')),
+    todo.length > 0 && el('p', { className: 'hint' }, left ? `할 일 ${todo.length}개 중 ${left}개 남았습니다.` : '모두 끝냈습니다.'),
+    todo.length > 0 && el('ul', { className: 'places books' }, ...todo.map(row)),
+    rest.length > 0 && el('h2', {}, '예약 없이 가는 곳'),
+    rest.length > 0 && el('ul', { className: 'places books' }, ...rest.map(row)),
+    !list.length && el('p', { className: 'hint' }, '아직 정리한 예약이 없습니다.'));
+  if (/^book-/.test(focused)) document.getElementById(focused)?.focus();
+}
+
 function renderView() {
   for (const b of document.querySelectorAll('#views button')) {
     b.ariaPressed = String(b.dataset.view === view);
@@ -274,6 +302,7 @@ function render() {
   renderInfo();
   renderPlan(s);
   renderPlaces();
+  renderBooks();
   renderView();
 }
 

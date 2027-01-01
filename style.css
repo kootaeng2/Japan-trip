@@ -60,6 +60,14 @@ nav button[aria-pressed=true] { background: var(--ink); color: var(--paper); fon
 .notice { margin-top: 12px; padding: 10px 14px; background: var(--sheet); border: 1px solid var(--signal); border-radius: 8px; font-size: 15px; }
 .notice b { color: var(--signal); }
 
+/* 예약 정리 */
+.books { margin-top: 12px; }
+.books h3 { font: 700 18px var(--body); }
+.books ol { margin: 6px 0; padding-left: 22px; }
+.books ol li { padding: 2px 0; border: 0; }
+.books .links a { display: inline-block; margin-right: 14px; padding: 4px 0; }
+.books .done h3 { color: var(--faint); text-decoration: line-through; }
+
 #place-list h2 { margin: 28px 0 8px; }
 #map { height: 320px; margin-top: 16px; border: 1px solid var(--ink); isolation: isolate; }
 #map.picking { cursor: crosshair; }
