@@ -111,6 +111,9 @@ article h2 span { font: 14px var(--body); color: var(--ink); }
 .timetable li::before { content: ""; position: absolute; left: 72px; top: 0; bottom: 0; width: 3px; background: var(--rail); }
 .timetable li::after { content: ""; position: absolute; left: 64px; top: 15px; width: 13px; height: 13px; border-radius: 50%;
   background: var(--sheet); border: 3px solid var(--rail); }
+/* 이동은 빨간 줄 */
+.timetable li.move::before { background: var(--signal); }
+.timetable li.move::after { border-color: var(--signal); }
 .timetable li.clash::after { border-color: var(--signal); background: var(--signal); }
 time { display: flex; flex-direction: column; padding-top: 10px; font: 700 18px var(--body); white-space: nowrap; }
 time span { font: 15px var(--body); color: var(--faint); }

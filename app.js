@@ -106,7 +106,7 @@ function renderPlan(s) {
     const rows = mine.map((i) => {
       const krw = toKRW(i.price, i.cur, s.rate);
       if (krw === null) unknown++; else total += krw;
-      return el('li', { className: clash.has(i.id) ? 'clash' : '' },
+      return el('li', { className: `${i.cat === '이동' ? 'move' : ''} ${clash.has(i.id) ? 'clash' : ''}`.trim() },
         el('time', {}, i.start, el('span', {}, i.end ?? '')),
         el('div', {},
           el('button', { type: 'button', className: 'title', onclick: () => openEditor(i) }, String(i.title ?? '제목 없음')),
